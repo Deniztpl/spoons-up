@@ -1,6 +1,6 @@
 # Design — Spoons Up
 
-Personal task and habit tracking app. Areas group what you're trying to be consistent at; habits and goals live under them; weekly results roll up to the area. Journal holds goal-less work independently of areas.
+Personal task and habit tracking app. Areas group what you're trying to be consistent at; habits and goals live under them; weekly results roll up to the area. Journal holds goal-less work independently of areas. Routines are daily checklists that stand apart from both.
 
 ---
 
@@ -121,9 +121,23 @@ Duration is assigned only while planning work onto a day. One duration control s
 
 **Archiving an area touches only the area row** — its habits, goals and rules are untouched; they simply stop being reachable while the area is archived, so restoring brings them all back as they were. Archiving removes the area's future pending tasks and their reminders; restoring does not bring them back, and generation resumes from today forward.
 
-**Delete is hard everywhere** — deleting a habit removes its entries, deleting a goal removes its rules, tasks and reminders, deleting an area removes everything under it. `period_results` rows are never deleted, not even with their area, whose deletion only clears the row's `area_id`: they carry a snapshotted `title` and a `ref_id` that is not a foreign key, so past weeks keep reading after the thing they describe is gone. What is lost is the detail below the week — a deleted habit's day squares, a deleted goal's tasks on old calendars.
+**Delete is hard everywhere** — deleting a habit removes its entries, deleting a goal removes its rules, tasks and reminders, deleting an area removes everything under it. `period_results` rows are never deleted, not even with their area, whose deletion only clears the row's `area_id`: they carry a snapshotted `title` and a `ref_id` that is not a foreign key, so past weeks keep reading after the thing they describe is gone. What is lost is the detail below the week — a deleted habit's day squares, a deleted goal's tasks on old calendars. Routine items are the exception; see **Routine delete is soft**.
 
 **Areas delete from either state** — an active area can be deleted without archiving it first. The client confirms with a strong warning that the area's habits and goals go with it, along with their tasks and check-off history, and points to archive as the reversible way to put an area down.
+
+**Routines** — daily checklists on their own page in the Goals & Habits sidebar. They stand apart from areas, goals, habits, tasks, Journal and Today, and never touch area progress, `period_results` or Growth. Items sit in three fixed slots — Morning, Noon and Evening — chosen when an item is added; Morning and Evening always show, Noon only while it has items. An item is a title and nothing else, and every item applies every day. Items are ordered by dragging within their slot.
+
+**Routine sub-items** — an item can hold sub-items one level deep. On desktop, Tab while adding indents the new line under the item above and Shift+Tab outdents it; on a phone, Edit mode has an add-sub-item action. An existing item never changes level. Sub-items take their parent's slot. An item with sub-items is never checked directly: it is complete on a day when every sub-item active that day is checked. When its last sub-item is deleted, it becomes checkable on its own again.
+
+**Routine day** — a routine date turns at `users.routine_day_start`, 02:00 by default, instead of midnight: it is the date of the user's local time minus that offset, so a check at 00:30 belongs to the previous date. Nothing resets the boxes; a new routine date simply has no check rows. The offset applies to Routines only — Today, Week, tasks, habits and period math keep midnight. Only the current routine date can be checked or unchecked; earlier dates are read-only and appear only in the stats. Changing the setting takes effect at once, and checks keep the date they were written with.
+
+**Routine progress** — a day's completion is its checked top-level items over the top-level items active that day; sub-items never count on their own. An item is active from `created_on` up to, but not including, `deleted_on`, so adding an item never lowers earlier days and deleting one never rewrites them. Days with no active item are left out rather than read as 0%. The page header shows today's counts per slot, such as Morning 4/6 · Evening 1/5. Below the checklist, a 30-day strip has one square per day shaded by its completion, with 7-day and 30-day percentages beside it; per-slot and per-item percentages sit in a collapsed Details section, and per-slot figures use each item's current slot. The strip and percentages end at yesterday, because today is not over; today appears only in the header.
+
+**Routine edit mode and settings** — the daily screen is checkboxes and numbers, and a checkbox ticks or unticks with one tap. Renaming, deleting, reordering, moving a top-level item to another slot and adding sub-items on a phone sit behind an Edit button. A gear button beside it opens the routine settings, which hold the day start.
+
+**Routine delete is soft** — deleting an item sets `deleted_on` to the current routine date on it and on its sub-items. It leaves the page and stops counting from that date, and its checks stay, so earlier days keep their percentages. Unlike habits, Routines have no snapshot such as `period_results`; their history is read from the item rows themselves, so the rows have to stay. There is no archive screen and no restore.
+
+**Routine exclusions** — no weekdays, times, durations, notes, reminders or custom slots; no yesterday, calendar or day-by-day view; no link to an area, habit or Today; no restoring a deleted item.
 
 **Push notifications** — a reminder five minutes before a timed scheduled task starts. A `reminders` row is written only when a task has both `scheduled_date` and `start_time`, with `scheduled_at` in UTC; it is created, updated or cancelled as timing changes. A due-dated Journal item with a time receives the same reminder on its scheduled day. Untimed and unscheduled work receives none. A scheduler scans due reminders every minute and pushes to registered tokens through FCM/APNs.
 
@@ -155,6 +169,7 @@ erDiagram
     users ||--o{ reminders : has
     users ||--o{ period_results : has
     users ||--o{ refresh_tokens : has
+    users ||--o{ routine_items : has
 
     areas ||--o{ habits : contains
     areas ||--o{ goals : contains
@@ -167,12 +182,16 @@ erDiagram
     goal_rules ||--o{ tasks : produces
     tasks ||--o{ tasks : contains_steps
 
+    routine_items ||--o{ routine_items : contains_sub_items
+    routine_items ||--o{ routine_checks : logs
+
     users {
         bigint id PK
         text email
         text password_hash
         text timezone
         smallint week_start_day
+        time routine_day_start
         timestamptz last_seen_at
         date last_frozen_week
         timestamptz created_at
@@ -281,6 +300,24 @@ erDiagram
         timestamptz last_seen_at
         timestamptz created_at
     }
+
+    routine_items {
+        bigint id PK
+        bigint user_id FK
+        bigint parent_id FK
+        text title
+        text slot
+        int position
+        date created_on
+        date deleted_on
+    }
+
+    routine_checks {
+        bigint id PK
+        bigint item_id FK
+        date date
+        timestamptz checked_at
+    }
 ```
 
 ### Tables
@@ -294,6 +331,7 @@ erDiagram
 | password_hash | text | |
 | timezone | text | IANA, e.g. Europe/Istanbul |
 | week_start_day | smallint | 1 = Monday |
+| routine_day_start | time | default 02:00; when the routine date turns, used by Routines only |
 | last_seen_at | timestamptz | refreshed on each authenticated request; the daily job skips users who have been away |
 | last_frozen_week | date | nullable; start of the latest week whose results are frozen |
 | created_at | timestamptz | |
@@ -468,3 +506,42 @@ CREATE INDEX ON reminders (scheduled_at) WHERE status = 'PENDING';
 | token | text | FCM / APNs device token |
 | last_seen_at | timestamptz | updated on every device registration |
 | created_at | timestamptz | |
+
+#### routine_items
+
+| column | type | note |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | FK -> users |
+| parent_id | bigint | nullable, self-FK -> routine_items `ON DELETE CASCADE`; set only on a sub-item |
+| title | text | |
+| slot | text | MORNING \| NOON \| EVENING on a top-level item; null on a sub-item, which takes its parent's |
+| position | int | order within the slot, or within the parent for a sub-item |
+| created_on | date | routine date the item was added |
+| deleted_on | date | nullable, routine date the item was deleted |
+
+```sql
+CHECK ((parent_id IS NULL) = (slot IS NOT NULL))
+CHECK (slot IS NULL OR slot IN ('MORNING', 'NOON', 'EVENING'))
+CHECK (deleted_on IS NULL OR deleted_on >= created_on)
+
+CREATE INDEX ON routine_items (user_id) WHERE deleted_on IS NULL;
+CREATE INDEX ON routine_items (parent_id) WHERE parent_id IS NOT NULL;
+```
+
+The service additionally verifies that a parent belongs to the same user, is top-level and is not deleted, so nesting stays one level deep. Rows are never hard-deleted by the user; see **Routine delete is soft**.
+
+#### routine_checks
+
+| column | type | note |
+|---|---|---|
+| id | bigint | PK |
+| item_id | bigint | FK -> routine_items |
+| date | date | the routine date that was checked |
+| checked_at | timestamptz | |
+
+```sql
+UNIQUE (item_id, date)
+```
+
+A row is written only for an item without sub-items active on that date; a parent's state is derived from its sub-items. Unchecking is a hard delete, as with habit entries.

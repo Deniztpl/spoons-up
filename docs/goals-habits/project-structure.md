@@ -147,6 +147,9 @@ apps/web/src/
   `features/journal`; its task writes go through `features/tasks/api`. The
   confirmation for finishing an item with open steps lives there too, so Today
   and Week reuse it.
+- The Routines read, its checklist, Edit mode, stats and their hooks belong to
+  `features/routines`. Routines depend on no other feature, and no other
+  feature depends on them.
 - Parts of a design that wait for a later slice are marked with
   `TODO(slice-N)` comments at the place they plug in, and disabled "Soon"
   controls where the design shows them. No mock data is rendered in their place.

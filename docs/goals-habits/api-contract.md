@@ -678,6 +678,186 @@ Repeat off, from the edit form of a repeating task.
 
 ---
 
+### Routines
+
+Daily checklists, standalone: nothing here reads or writes areas, habits, goals, tasks or `period_results`. Every date in this section is a routine date — the user's local time minus `routine_day_start` (default 02:00) — so `GET /routines` at 00:30 still returns the previous date.
+
+A routine item object:
+
+```json
+{
+  "id": "24",
+  "parent_id": null,
+  "title": "Skincare",
+  "slot": "EVENING",
+  "position": 1,
+  "created_on": "2026-12-01"
+}
+```
+
+`slot` is `MORNING`, `NOON` or `EVENING` on a top-level item and null on a sub-item, which takes its parent's. `position` is the item's 1-based place among its siblings: the items of its slot, or the sub-items of its parent.
+
+#### GET /routines
+
+The Routines page: the current day's checklist and the stats under it. Like the views below, it takes its shape from its screen.
+
+**200**
+
+```json
+{
+  "date": "2026-12-03",
+  "day_start": "02:00",
+  "slots": [
+    {
+      "slot": "MORNING",
+      "done": 2,
+      "total": 3,
+      "items": [
+        { "id": "21", "title": "Brush teeth", "position": 1, "checked": true, "sub_items": [] }
+      ]
+    },
+    { "slot": "NOON", "done": 0, "total": 0, "items": [] },
+    {
+      "slot": "EVENING",
+      "done": 0,
+      "total": 2,
+      "items": [
+        {
+          "id": "24",
+          "title": "Skincare",
+          "position": 1,
+          "checked": false,
+          "sub_items": [
+            { "id": "25", "title": "Cleanse", "position": 1, "checked": true },
+            { "id": "26", "title": "Moisturize", "position": 2, "checked": false }
+          ]
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "days": [
+      { "date": "2026-11-03", "percent": null },
+      { "date": "2026-12-02", "percent": 80 }
+    ],
+    "last_7": 86,
+    "last_30": 78,
+    "slots": [
+      { "slot": "MORNING", "last_7": 95, "last_30": 90 }
+    ],
+    "items": [
+      { "id": "21", "title": "Brush teeth", "slot": "MORNING", "last_7": 100, "last_30": 97 }
+    ]
+  }
+}
+```
+
+- `date` — the current routine date. The client sends it back with check writes.
+- `day_start` — `users.routine_day_start`, shown in the settings behind the gear button.
+- `slots` — always three entries in the order Morning, Noon, Evening, holding the items active on `date` in `position` order with their sub-items nested; the client hides Noon while it has no items. A parent's `checked` is derived: true when every one of its sub-items is checked. `done` and `total` count top-level items and feed the header.
+- `stats.days` — 30 entries ending at yesterday, oldest first. A day's `percent` is its checked top-level items over the top-level items active that day, and null when no item was active.
+- `last_7`, `last_30` — checked top-level item-days over active top-level item-days across the 7 or 30 days ending yesterday; null when there were none.
+- `stats.slots`, `stats.items` — the same two figures per slot, using each item's current slot, and per current top-level item over the days it was active. They feed the collapsed Details section.
+
+Percentages are whole numbers from 0 to 100. The current day never enters `stats`.
+
+#### POST /routines/items
+
+```json
+{ "title": "Brush teeth", "slot": "MORNING" }
+```
+
+A sub-item names its parent instead of a slot:
+
+```json
+{ "title": "Cleanse", "parent_id": "24" }
+```
+
+The item goes last in its slot or under its parent, with `created_on` set to the current routine date. Adding the first sub-item to a parent removes the parent's own check for the current date; from then on its state comes from its sub-items.
+
+**201** — the created item.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such parent, it is deleted, or it belongs to another user |
+| 422 `validation_error` | empty title, both or neither of `slot` and `parent_id`, an unknown slot, or a parent that is itself a sub-item |
+
+#### PATCH /routines/items/{id}
+
+```json
+{ "title": "Skincare routine", "slot": "MORNING", "position": 2 }
+```
+
+All fields optional. `slot` moves a top-level item to another slot, last unless `position` is also given. `position` moves the item among its siblings, which shift to make room; a value past the end means last.
+
+**200** — the updated item.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such item, or it is deleted |
+| 422 `validation_error` | empty title, an unknown slot, `slot` on a sub-item, or `position` below 1 |
+
+#### DELETE /routines/items/{id}
+
+**204** — `deleted_on` is set to the current routine date on the item and its sub-items, and the remaining siblings close the gap. The item leaves `GET /routines` and stops counting from that date; its checks stay, so earlier days keep their percentages. There is no restore.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such item, or it is already deleted |
+
+#### POST /routines/items/{id}/check
+
+```json
+{ "date": "2026-12-03" }
+```
+
+`date` must be the current routine date, as `GET /routines` returned it; a page left open across the turn gets a 422 and reloads.
+
+**201**
+
+```json
+{ "item_id": "21", "date": "2026-12-03", "checked_at": "2026-12-03T05:10:00Z" }
+```
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such item, or it is deleted |
+| 409 `already_checked` | already checked for that date |
+| 422 `validation_error` | `date` is not the current routine date, or the item has active sub-items |
+
+#### DELETE /routines/items/{id}/check
+
+| Query | Required |
+|---|---|
+| `date` | yes, the current routine date |
+
+**204** — the check is hard-deleted. Deleting a check that isn't there also returns 204.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such item, or it is deleted |
+| 422 `validation_error` | `date` is not the current routine date |
+
+#### PATCH /routines/settings
+
+```json
+{ "day_start": "03:00" }
+```
+
+Sent from the settings behind the gear button on the Routines page. `day_start` is stored as `users.routine_day_start` and moves only the Routines day. A change takes effect at once, and checks keep the date they were written with.
+
+**200**
+
+```json
+{ "day_start": "03:00" }
+```
+
+| Error | When |
+|---|---|
+| 422 `validation_error` | `day_start` is not an `HH:MM` time |
+
+---
+
 ### Views
 
 These aggregate reads take their shape from their screens. `/journal` returns the complete Journal list, `/today` returns all three Today views, and `/week` returns the two reachable calendar weeks plus its later summary.
