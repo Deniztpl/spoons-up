@@ -394,7 +394,7 @@ Daily checklists in Morning, Noon and Evening slots on their own page, standalon
 - API tests cover the 02:00 boundary, a setting change, active ranges after add and delete, derived parent completion, a parent becoming checkable again, days with no active item, the strip ending at yesterday, past-date refusal and other users' rows
 - Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
 
-### Block 2 — Routines page
+### Block 2 — Routines page — DONE
 
 - Add the Routines route and sidebar destination; no other screen changes
 - Daily view: per-slot counts in the header, Morning and Evening always and Noon only with items, one-tap checkboxes, sub-items indented under their parent, the 30-day strip, 7- and 30-day percentages and a collapsed Details section with per-slot and per-item percentages

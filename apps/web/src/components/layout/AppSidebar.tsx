@@ -8,6 +8,7 @@ const pages: { to: string; label: string; icon: ReactNode }[] = [
   { to: "/today", label: "Today", icon: <TodayIcon /> },
   { to: "/week", label: "Week", icon: <WeekIcon /> },
   { to: "/journal", label: "Journal", icon: <JournalIcon /> },
+  { to: "/routines", label: "Routines", icon: <RoutinesIcon /> },
 ];
 
 export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -83,6 +84,20 @@ function WeekIcon() {
       <rect x="4.5" y="5.5" width="15" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
       <path d="M8 3.8v3.4M16 3.8v3.4M4.8 9.5h14.4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" />
       <path d="M8 13h2M13 13h2M8 16h2M13 16h2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function RoutinesIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none">
+      <path
+        d="M6.5 15.5a5.5 5.5 0 0 1 11 0M4 15.5h16M12 4.5v2.2M5.6 8.2l1.5 1.5M18.4 8.2l-1.5 1.5"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.6"
+      />
+      <path d="M8 19h8" stroke="currentColor" strokeLinecap="round" strokeWidth="1.4" />
     </svg>
   );
 }
