@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import (
     BigInteger,
@@ -8,6 +8,7 @@ from sqlalchemy import (
     Identity,
     SmallInteger,
     Text,
+    Time,
     func,
     text,
 )
@@ -33,6 +34,12 @@ class User(Base):
         SmallInteger,
         default=1,
         server_default=text("1"),
+    )
+    # When the routine date turns; used by Routines only.
+    routine_day_start: Mapped[time] = mapped_column(
+        Time,
+        default=time(2, 0),
+        server_default=text("'02:00'"),
     )
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

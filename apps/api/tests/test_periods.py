@@ -1,8 +1,34 @@
-from datetime import date
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.core.periods import get_week_end, get_week_start
+from app.core.periods import get_routine_date, get_week_end, get_week_start
+
+
+@pytest.mark.parametrize(
+    ("local_now", "day_start", "expected"),
+    [
+        (datetime(2026, 12, 4, 0, 30), time(2, 0), date(2026, 12, 3)),
+        (datetime(2026, 12, 4, 1, 59), time(2, 0), date(2026, 12, 3)),
+        (datetime(2026, 12, 4, 2, 0), time(2, 0), date(2026, 12, 4)),
+        (datetime(2026, 12, 4, 23, 59), time(2, 0), date(2026, 12, 4)),
+        (datetime(2026, 12, 4, 0, 0), time(0, 0), date(2026, 12, 4)),
+        (datetime(2026, 12, 4, 3, 59), time(4, 0), date(2026, 12, 3)),
+        (datetime(2027, 1, 1, 1, 0), time(2, 0), date(2026, 12, 31)),
+        (
+            datetime(2026, 12, 4, 0, 30, tzinfo=ZoneInfo("Europe/Istanbul")),
+            time(2, 0),
+            date(2026, 12, 3),
+        ),
+    ],
+)
+def test_get_routine_date_turns_at_the_day_start(
+    local_now: datetime,
+    day_start: time,
+    expected: date,
+) -> None:
+    assert get_routine_date(local_now, day_start=day_start) == expected
 
 
 @pytest.mark.parametrize(

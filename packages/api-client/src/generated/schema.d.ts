@@ -285,6 +285,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Routines */
+        get: operations["get_routines_api_v1_routines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routines/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Routine Item */
+        post: operations["create_routine_item_api_v1_routines_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routines/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Routine Item */
+        delete: operations["delete_routine_item_api_v1_routines_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Routine Item */
+        patch: operations["update_routine_item_api_v1_routines_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/routines/items/{item_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Routine Item */
+        post: operations["check_routine_item_api_v1_routines_items__item_id__check_post"];
+        /** Uncheck Routine Item */
+        delete: operations["uncheck_routine_item_api_v1_routines_items__item_id__check_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routines/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Routine Settings */
+        patch: operations["update_routine_settings_api_v1_routines_settings_patch"];
+        trace?: never;
+    };
     "/api/v1/rules/{rule_id}": {
         parameters: {
             query?: never;
@@ -481,6 +568,14 @@ export interface components {
              */
             date: string;
         };
+        /** CheckRoutineItemRequest */
+        CheckRoutineItemRequest: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
         /** CreateAreaRequest */
         CreateAreaRequest: {
             /** Name */
@@ -509,6 +604,14 @@ export interface components {
             /** Area Id */
             area_id: string;
             mode: components["schemas"]["HabitMode"];
+            /** Title */
+            title: string;
+        };
+        /** CreateRoutineItemRequest */
+        CreateRoutineItemRequest: {
+            /** Parent Id */
+            parent_id?: string | null;
+            slot?: components["schemas"]["RoutineSlot"] | null;
             /** Title */
             title: string;
         };
@@ -840,6 +943,138 @@ export interface components {
             /** Done */
             done: boolean;
         };
+        /** RoutineCheckResponse */
+        RoutineCheckResponse: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Item Id */
+            item_id: string;
+        };
+        /** RoutineDayStat */
+        RoutineDayStat: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Percent */
+            percent: number | null;
+        };
+        /** RoutineItemResponse */
+        RoutineItemResponse: {
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            /** Id */
+            id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Position */
+            position: number;
+            slot: components["schemas"]["RoutineSlot"] | null;
+            /** Title */
+            title: string;
+        };
+        /** RoutineItemStat */
+        RoutineItemStat: {
+            /** Id */
+            id: string;
+            /** Last 30 */
+            last_30: number | null;
+            /** Last 7 */
+            last_7: number | null;
+            slot: components["schemas"]["RoutineSlot"];
+            /** Title */
+            title: string;
+        };
+        /** RoutineItemView */
+        RoutineItemView: {
+            /** Checked */
+            checked: boolean;
+            /** Id */
+            id: string;
+            /** Position */
+            position: number;
+            /** Sub Items */
+            sub_items: components["schemas"]["RoutineSubItemView"][];
+            /** Title */
+            title: string;
+        };
+        /** RoutineSettingsResponse */
+        RoutineSettingsResponse: {
+            /** Day Start */
+            day_start: string;
+        };
+        /**
+         * RoutineSlot
+         * @enum {string}
+         */
+        RoutineSlot: "MORNING" | "NOON" | "EVENING";
+        /** RoutineSlotStat */
+        RoutineSlotStat: {
+            /** Last 30 */
+            last_30: number | null;
+            /** Last 7 */
+            last_7: number | null;
+            slot: components["schemas"]["RoutineSlot"];
+        };
+        /** RoutineSlotView */
+        RoutineSlotView: {
+            /** Done */
+            done: number;
+            /** Items */
+            items: components["schemas"]["RoutineItemView"][];
+            slot: components["schemas"]["RoutineSlot"];
+            /** Total */
+            total: number;
+        };
+        /** RoutineStats */
+        RoutineStats: {
+            /** Days */
+            days: components["schemas"]["RoutineDayStat"][];
+            /** Items */
+            items: components["schemas"]["RoutineItemStat"][];
+            /** Last 30 */
+            last_30: number | null;
+            /** Last 7 */
+            last_7: number | null;
+            /** Slots */
+            slots: components["schemas"]["RoutineSlotStat"][];
+        };
+        /** RoutineSubItemView */
+        RoutineSubItemView: {
+            /** Checked */
+            checked: boolean;
+            /** Id */
+            id: string;
+            /** Position */
+            position: number;
+            /** Title */
+            title: string;
+        };
+        /** RoutinesResponse */
+        RoutinesResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Start */
+            day_start: string;
+            /** Slots */
+            slots: components["schemas"]["RoutineSlotView"][];
+            stats: components["schemas"]["RoutineStats"];
+        };
         /** TaskParentResponse */
         TaskParentResponse: {
             /** Id */
@@ -1000,6 +1235,19 @@ export interface components {
             mode?: components["schemas"]["HabitMode"] | null;
             /** Title */
             title?: string | null;
+        };
+        /** UpdateRoutineItemRequest */
+        UpdateRoutineItemRequest: {
+            /** Position */
+            position?: number | null;
+            slot?: components["schemas"]["RoutineSlot"] | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** UpdateRoutineSettingsRequest */
+        UpdateRoutineSettingsRequest: {
+            /** Day Start */
+            day_start: string;
         };
         /** UpdateTaskRequest */
         UpdateTaskRequest: {
@@ -2308,6 +2556,339 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_routines_api_v1_routines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutinesResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_routine_item_api_v1_routines_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoutineItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_routine_item_api_v1_routines_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    update_routine_item_api_v1_routines_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoutineItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineItemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    check_routine_item_api_v1_routines_items__item_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRoutineItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineCheckResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    uncheck_routine_item_api_v1_routines_items__item_id__check_delete: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    update_routine_settings_api_v1_routines_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoutineSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineSettingsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
                 };
             };
         };
