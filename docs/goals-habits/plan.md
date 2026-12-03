@@ -384,7 +384,7 @@ Daily checklists in Morning, Noon and Evening slots on their own page, standalon
 - Settle `GET /routines`, the item, check and settings contracts, and soft delete as the Routines exception
 - Move Notifications to Slice 10
 
-### Block 1 — Routines data model and API
+### Block 1 — Routines data model and API — DONE
 
 - Migration: `routine_items` and `routine_checks` with their checks and indexes, and `users.routine_day_start` defaulting to 02:00
 - One routine-date function — the user's local time minus `routine_day_start` — used by every Routines read and write and by nothing else

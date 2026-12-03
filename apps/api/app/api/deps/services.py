@@ -8,6 +8,7 @@ from app.repositories.goals import GoalRepository
 from app.repositories.habits import HabitRepository
 from app.repositories.period_results import PeriodResultRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
+from app.repositories.routines import RoutineRepository
 from app.repositories.tasks import TaskRepository
 from app.repositories.users import UserRepository
 from app.services.areas import AreaService
@@ -17,6 +18,7 @@ from app.services.habits import HabitService
 from app.services.journal import JournalService
 from app.services.login_attempts import login_attempt_limiter
 from app.services.results import ResultsService
+from app.services.routines import RoutineService
 from app.services.tasks import TaskService
 from app.services.today import TodayService
 from app.services.user_activity import UserActivityService
@@ -157,3 +159,14 @@ def get_results_service(session: DatabaseSession) -> ResultsService:
 
 
 ResultsServiceDependency = Annotated[ResultsService, Depends(get_results_service)]
+
+
+def get_routine_service(session: DatabaseSession) -> RoutineService:
+    return RoutineService(
+        session,
+        RoutineRepository(session),
+        UserRepository(session),
+    )
+
+
+RoutineServiceDependency = Annotated[RoutineService, Depends(get_routine_service)]

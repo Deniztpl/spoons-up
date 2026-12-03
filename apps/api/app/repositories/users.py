@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -43,4 +43,8 @@ class UserRepository:
 
     def set_last_frozen_week(self, *, user: User, week_start: date) -> None:
         user.last_frozen_week = week_start
+        self.session.flush()
+
+    def set_routine_day_start(self, *, user: User, day_start: time) -> None:
+        user.routine_day_start = day_start
         self.session.flush()
