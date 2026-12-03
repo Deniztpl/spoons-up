@@ -374,7 +374,7 @@ Hours replace blocks as the one measure of work: a task's duration is its size, 
 - Manually plan a 20h goal as 4h × 5 with timed and untimed tasks, leave one undone on a past day and watch its hours move from planned to not planned, copy a task onto two days, delete one with the key, and move a repeating task to a later day and time with This and following and see that week's sessions up to the drop day skipped and later weeks keep their days at the new time
 - **Done when:** a goal's target and progress read in hours on Week, Areas and Growth; a task is moved, resized, drawn, copied, pasted and deleted on Week without opening its form; and This and following gives the task's session and the later ones the new time and length while the schedule's days stay
 
-## Slice 9 — Routines
+## Slice 9 — Routines — DONE
 
 Daily checklists in Morning, Noon and Evening slots on their own page, standalone from areas, habits, goals, tasks, Journal and Today. The routine day turns at a configurable time, 02:00 by default, and every check is kept for the page's percentages. Notifications move to Slice 10.
 
@@ -402,7 +402,7 @@ Daily checklists in Morning, Noon and Evening slots on their own page, standalon
 - A gear button beside Edit opens the routine settings with the day start
 - Web tests cover loading, errors, empty states, checking a parent through its sub-items, Edit mode actions and Noon's visibility
 
-### Block 3 — Verification
+### Block 3 — Verification — DONE
 
 - Run API migration up and down, pytest and Ruff; run web lint, typecheck, Vitest and build; verify OpenAPI and client sync
 - Manually check items before and after 02:00, delete an item and see earlier days unchanged, and use the page on a phone
