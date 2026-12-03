@@ -374,7 +374,41 @@ Hours replace blocks as the one measure of work: a task's duration is its size, 
 - Manually plan a 20h goal as 4h × 5 with timed and untimed tasks, leave one undone on a past day and watch its hours move from planned to not planned, copy a task onto two days, delete one with the key, and move a repeating task to a later day and time with This and following and see that week's sessions up to the drop day skipped and later weeks keep their days at the new time
 - **Done when:** a goal's target and progress read in hours on Week, Areas and Growth; a task is moved, resized, drawn, copied, pasted and deleted on Week without opening its form; and This and following gives the task's session and the later ones the new time and length while the schedule's days stay
 
-## Slice 9 — Notifications
+## Slice 9 — Routines
+
+Daily checklists in Morning, Noon and Evening slots on their own page, standalone from areas, habits, goals, tasks, Journal and Today. The routine day turns at a configurable time, 02:00 by default, and every check is kept for the page's percentages. Notifications move to Slice 10.
+
+### Block 0 — Canonical documentation — DONE
+
+- Merge `routines-context.md` into `design.md`, `api-contract.md`, `project-structure.md` and this plan before application code
+- Settle `GET /routines`, the item, check and settings contracts, and soft delete as the Routines exception
+- Move Notifications to Slice 10
+
+### Block 1 — Routines data model and API
+
+- Migration: `routine_items` and `routine_checks` with their checks and indexes, and `users.routine_day_start` defaulting to 02:00
+- One routine-date function — the user's local time minus `routine_day_start` — used by every Routines read and write and by nothing else
+- Item create, rename, reorder, slot move and soft delete; one-level sub-items with parent ownership checks; deleting a parent deletes its sub-items
+- Check and uncheck for the current routine date only; a parent with active sub-items is never checked directly, and its first sub-item removes its own check for that date
+- `GET /routines` with the day start, the three slots, items, sub-items and their checked state, per-slot counts and the stats; `PATCH /routines/settings` for the day start
+- API tests cover the 02:00 boundary, a setting change, active ranges after add and delete, derived parent completion, a parent becoming checkable again, days with no active item, the strip ending at yesterday, past-date refusal and other users' rows
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+
+### Block 2 — Routines page
+
+- Add the Routines route and sidebar destination; no other screen changes
+- Daily view: per-slot counts in the header, Morning and Evening always and Noon only with items, one-tap checkboxes, sub-items indented under their parent, the 30-day strip, 7- and 30-day percentages and a collapsed Details section with per-slot and per-item percentages
+- Edit mode: add, rename, delete, drag to reorder within a slot or parent, move a top-level item to another slot, Tab and Shift+Tab while adding on desktop, and an add-sub-item action on a phone
+- A gear button beside Edit opens the routine settings with the day start
+- Web tests cover loading, errors, empty states, checking a parent through its sub-items, Edit mode actions and Noon's visibility
+
+### Block 3 — Verification
+
+- Run API migration up and down, pytest and Ruff; run web lint, typecheck, Vitest and build; verify OpenAPI and client sync
+- Manually check items before and after 02:00, delete an item and see earlier days unchanged, and use the page on a phone
+- **Done when:** the boxes are empty after 02:00 each day, a check at 00:30 counts for the previous day, and deleting an item never changes an earlier day's percentage
+
+## Slice 10 — Notifications
 
 46. `reminders` and `devices` migration, token registration
 47. Write a reminder on timed scheduled task create, update it when timing changes, and cancel it on time or schedule removal or delete
