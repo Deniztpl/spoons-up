@@ -1,4 +1,8 @@
-export type AuthStatus = "checking" | "authenticated" | "unauthenticated";
+export type AuthStatus =
+  | "checking"
+  | "authenticated"
+  | "unauthenticated"
+  | "unreachable";
 
 let accessToken: string | null = null;
 let authStatus: AuthStatus = "checking";
@@ -38,5 +42,11 @@ export function setUnauthenticated() {
 export function setAuthChecking() {
   accessToken = null;
   authStatus = "checking";
+  emitChange();
+}
+
+export function setUnreachable() {
+  accessToken = null;
+  authStatus = "unreachable";
   emitChange();
 }

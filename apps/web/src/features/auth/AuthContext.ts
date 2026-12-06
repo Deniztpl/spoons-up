@@ -20,6 +20,7 @@ export type AuthContextValue = {
   login: (payload: LoginRequest) => Promise<AuthActionResult>;
   register: (payload: RegisterRequest) => Promise<AuthActionResult>;
   logout: () => Promise<AuthActionResult>;
+  retrySession: () => void;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

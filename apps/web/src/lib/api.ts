@@ -2,8 +2,10 @@ import { createApiClient } from "@spoons-up/api-client";
 
 import {
   getAccessToken,
+  getAuthStatus,
   setAuthenticated,
   setUnauthenticated,
+  setUnreachable,
 } from "../features/auth/session";
 
 const LOCAL_API_URL = "http://localhost:8000";
@@ -38,18 +40,63 @@ function requestWithToken(request: Request, token: string) {
   return new Request(request, { headers });
 }
 
-async function performRefresh() {
+// Pauses between refresh attempts while the API cannot be reached.
+const REFRESH_RETRY_DELAYS_MS = [1_000, 2_000, 4_000];
+
+type RefreshAttempt =
+  | { kind: "refreshed"; accessToken: string }
+  | { kind: "rejected" }
+  | { kind: "unreachable" };
+
+// Only a client error means the server refused the cookie. A network failure, a
+// timeout or a 5xx response says nothing about the session.
+function isRetryableStatus(status: number) {
+  return status >= 500 || status === 408 || status === 429;
+}
+
+async function attemptRefresh(): Promise<RefreshAttempt> {
   try {
-    const { data } = await authApiClient.POST("/api/v1/auth/refresh");
+    const { data, response } = await authApiClient.POST("/api/v1/auth/refresh");
     if (data) {
-      setAuthenticated(data.access_token);
-      return data.access_token;
+      return { kind: "refreshed", accessToken: data.access_token };
     }
+    return isRetryableStatus(response.status)
+      ? { kind: "unreachable" }
+      : { kind: "rejected" };
   } catch {
-    // A network failure means the cookie could not be used to restore the session.
+    return { kind: "unreachable" };
+  }
+}
+
+function wait(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function performRefresh() {
+  let attempt = await attemptRefresh();
+  for (const delay of REFRESH_RETRY_DELAYS_MS) {
+    if (attempt.kind !== "unreachable") {
+      break;
+    }
+    await wait(delay);
+    attempt = await attemptRefresh();
   }
 
-  setUnauthenticated();
+  if (attempt.kind === "refreshed") {
+    setAuthenticated(attempt.accessToken);
+    return attempt.accessToken;
+  }
+
+  if (attempt.kind === "rejected") {
+    setUnauthenticated();
+    return null;
+  }
+
+  // The cookie may still be valid. An active session keeps its state, and
+  // startup offers a retry instead of the login form.
+  if (getAuthStatus() === "checking") {
+    setUnreachable();
+  }
   return null;
 }
 
