@@ -9,10 +9,14 @@ import { TodayPage } from "../pages/TodayPage/TodayPage";
 import { WeekPage } from "../pages/WeekPage/WeekPage";
 
 export function AppRouter() {
-  const { status, logout } = useAuth();
+  const { status, logout, retrySession } = useAuth();
 
   if (status === "checking") {
     return <SessionLoading />;
+  }
+
+  if (status === "unreachable") {
+    return <SessionUnreachable onRetry={retrySession} />;
   }
 
   if (status === "authenticated") {
@@ -49,6 +53,28 @@ function SessionLoading() {
           S
         </span>
         <span className="text-sm font-medium">Restoring your session…</span>
+      </div>
+    </main>
+  );
+}
+
+function SessionUnreachable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-canvas px-6 text-center">
+      <div className="flex max-w-xs flex-col items-center gap-4 text-ink-soft">
+        <span className="grid size-11 place-items-center rounded-2xl bg-accent text-sm font-bold text-white shadow-sm">
+          S
+        </span>
+        <p role="alert" className="text-sm font-medium">
+          We couldn't reach Spoons Up. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Try again
+        </button>
       </div>
     </main>
   );

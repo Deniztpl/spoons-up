@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { setAuthChecking } from "../features/auth/session";
@@ -30,6 +30,16 @@ function emptyTodayResponse() {
   });
 }
 
+// The Today page also reads this week's progress for its side panel.
+function emptyProgressResponse() {
+  return Response.json({
+    period_start: "2026-09-21",
+    period_end: "2026-09-27",
+    percent: null,
+    areas: [],
+  });
+}
+
 function renderApp(path = "/") {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -41,6 +51,10 @@ function renderApp(path = "/") {
 describe("web authentication", () => {
   beforeEach(() => {
     setAuthChecking();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("shows login when the refresh cookie cannot restore a session", async () => {
@@ -55,6 +69,46 @@ describe("web authentication", () => {
     expect(
       await screen.findByRole("heading", { name: "Sign in to your space" }),
     ).toBeInTheDocument();
+  });
+
+  it("offers a retry instead of login when the API cannot be reached", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let apiReachable = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        if (!apiReachable) {
+          throw new TypeError("Network unavailable");
+        }
+        const pathname = new URL(request.url).pathname;
+        if (pathname === "/api/v1/today") {
+          return emptyTodayResponse();
+        }
+        if (pathname === "/api/v1/progress") {
+          return emptyProgressResponse();
+        }
+        return tokenResponse();
+      }),
+    );
+
+    renderApp();
+    // Refresh retries wait on timers before startup gives up.
+    for (let step = 0; step < 20 && !screen.queryByRole("alert"); step += 1) {
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    vi.useRealTimers();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't reach Spoons Up",
+    );
+    expect(
+      screen.queryByRole("heading", { name: "Sign in to your space" }),
+    ).not.toBeInTheDocument();
+
+    apiReachable = true;
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
   });
 
   it("moves between the login and register routes", async () => {
@@ -97,6 +151,9 @@ describe("web authentication", () => {
       if (pathname === "/api/v1/today") {
         return emptyTodayResponse();
       }
+      if (pathname === "/api/v1/progress") {
+        return emptyProgressResponse();
+      }
       return pathname === "/api/v1/auth/refresh"
         ? authError("invalid_token", "Invalid or expired token")
         : tokenResponse();
@@ -138,6 +195,9 @@ describe("web authentication", () => {
       }
       if (pathname === "/api/v1/today") {
         return emptyTodayResponse();
+      }
+      if (pathname === "/api/v1/progress") {
+        return emptyProgressResponse();
       }
       return tokenResponse();
     });

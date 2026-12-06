@@ -20,6 +20,7 @@ import {
 } from "./AuthContext";
 import {
   getAuthStatus,
+  setAuthChecking,
   setAuthenticated,
   setUnauthenticated,
   subscribeToAuth,
@@ -109,9 +110,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const retrySession = useCallback(() => {
+    setAuthChecking();
+    void refreshSession();
+  }, []);
+
   const value = useMemo(
-    () => ({ status, login, register, logout }),
-    [status, login, register, logout],
+    () => ({ status, login, register, logout, retrySession }),
+    [status, login, register, logout, retrySession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -16,12 +16,30 @@ function tokenResponse(accessToken: string) {
   });
 }
 
+// Refresh retries wait on timers; advance them until the request settles.
+async function settleWithFakeTimers<T>(pending: Promise<T>) {
+  let settled = false;
+  void pending.then(
+    () => {
+      settled = true;
+    },
+    () => {
+      settled = true;
+    },
+  );
+  for (let step = 0; step < 20 && !settled; step += 1) {
+    await vi.advanceTimersByTimeAsync(1_000);
+  }
+  return pending;
+}
+
 describe("authenticated API fetch", () => {
   beforeEach(() => {
     setUnauthenticated();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -120,8 +138,10 @@ describe("authenticated API fetch", () => {
 
   it("clears the session and does not retry when refresh fails", async () => {
     let protectedCalls = 0;
+    let refreshCalls = 0;
     const fetchMock = vi.fn(async (request: Request) => {
       if (new URL(request.url).pathname === "/api/v1/auth/refresh") {
+        refreshCalls += 1;
         return Response.json(
           { code: "invalid_token", message: "Invalid or expired token" },
           { status: 401 },
@@ -139,8 +159,58 @@ describe("authenticated API fetch", () => {
 
     expect(response.status).toBe(401);
     expect(protectedCalls).toBe(1);
+    expect(refreshCalls).toBe(1);
     expect(getAuthStatus()).toBe("unauthenticated");
     expect(getAccessToken()).toBeNull();
+  });
+
+  it("retries a refresh that cannot reach the API and keeps the session", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let refreshCalls = 0;
+    const fetchMock = vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname === "/api/v1/auth/refresh") {
+        refreshCalls += 1;
+        throw new TypeError("Network unavailable");
+      }
+      return new Response(null, { status: 401 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    setAuthenticated("expired-access");
+
+    const response = await settleWithFakeTimers(
+      authenticatedFetch(new Request("http://localhost:8000/api/v1/protected")),
+    );
+
+    expect(response.status).toBe(401);
+    expect(refreshCalls).toBe(4);
+    expect(getAuthStatus()).toBe("authenticated");
+    expect(getAccessToken()).toBe("expired-access");
+  });
+
+  it("recovers when the API answers again after a 503", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let refreshCalls = 0;
+    const fetchMock = vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname === "/api/v1/auth/refresh") {
+        refreshCalls += 1;
+        return refreshCalls === 1
+          ? new Response("Service Unavailable", { status: 503 })
+          : tokenResponse("access-two");
+      }
+      return new Response(null, {
+        status: request.headers.get("Authorization") === "Bearer access-two" ? 200 : 401,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    setAuthenticated("expired-access");
+
+    const response = await settleWithFakeTimers(
+      authenticatedFetch(new Request("http://localhost:8000/api/v1/protected")),
+    );
+
+    expect(response.status).toBe(200);
+    expect(refreshCalls).toBe(2);
+    expect(getAccessToken()).toBe("access-two");
   });
 });
 
