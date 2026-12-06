@@ -30,6 +30,16 @@ function emptyTodayResponse() {
   });
 }
 
+// The Today page also reads this week's progress for its side panel.
+function emptyProgressResponse() {
+  return Response.json({
+    period_start: "2026-09-21",
+    period_end: "2026-09-27",
+    percent: null,
+    areas: [],
+  });
+}
+
 function renderApp(path = "/") {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -97,6 +107,9 @@ describe("web authentication", () => {
       if (pathname === "/api/v1/today") {
         return emptyTodayResponse();
       }
+      if (pathname === "/api/v1/progress") {
+        return emptyProgressResponse();
+      }
       return pathname === "/api/v1/auth/refresh"
         ? authError("invalid_token", "Invalid or expired token")
         : tokenResponse();
@@ -138,6 +151,9 @@ describe("web authentication", () => {
       }
       if (pathname === "/api/v1/today") {
         return emptyTodayResponse();
+      }
+      if (pathname === "/api/v1/progress") {
+        return emptyProgressResponse();
       }
       return tokenResponse();
     });
