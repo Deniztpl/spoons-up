@@ -9,7 +9,12 @@ from app.models import Goal, GoalRule, Task, TaskStatus
 from app.repositories.goals import GoalRepository
 from app.repositories.tasks import TaskRepository
 from app.repositories.users import UserRepository
-from app.schemas.tasks import CreateTaskRequest, TaskResponse, UpdateTaskRequest
+from app.schemas.tasks import (
+    CreateTaskRequest,
+    LogTaskRequest,
+    TaskResponse,
+    UpdateTaskRequest,
+)
 
 # Three weeks from today, so the last week Week shows is filled even on its first day.
 TASK_GENERATION_DAYS = 21
@@ -136,6 +141,36 @@ class TaskService:
                 end_time=_add_minutes(start_time, duration_minutes),
                 period_start=period_start,
             )
+            response = TaskResponse.model_validate(task)
+        return response
+
+    def log(self, payload: LogTaskRequest, *, user_id: int) -> TaskResponse:
+        """Goal work already done: an untimed ad-hoc task on the user's today, completed as it is
+        made. Only today, since an earlier day can sit in a week that is already frozen."""
+        with self.session.begin():
+            user = self.user_repository.get_by_id(user_id)
+            if user is None:
+                raise NotFoundError
+            goal = self.goal_repository.get_for_user(goal_id=int(payload.goal_id), user_id=user_id)
+            if goal is None:
+                raise NotFoundError
+
+            now = datetime.now(UTC)
+            today = now.astimezone(ZoneInfo(user.timezone)).date()
+            task = self.task_repository.create(
+                user_id=user_id,
+                goal_id=goal.id,
+                parent_id=None,
+                title=goal.title,
+                scheduled_date=today,
+                due_date=None,
+                priority=None,
+                start_time=None,
+                duration_minutes=payload.duration_minutes,
+                end_time=None,
+                period_start=get_week_start(today, week_start_day=user.week_start_day),
+            )
+            self.task_repository.complete(task=task, completed_at=now)
             response = TaskResponse.model_validate(task)
         return response
 

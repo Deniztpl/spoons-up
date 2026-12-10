@@ -479,7 +479,7 @@ function weekdayForDate(value: string) {
   return date.getUTCDay() || 7;
 }
 
-function taskErrorMessage(error: unknown, fallback: string) {
+export function taskErrorMessage(error: unknown, fallback: string) {
   if (typeof error !== "object" || error === null) {
     return fallback;
   }

@@ -2,11 +2,13 @@ from datetime import UTC, date, datetime, time
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import GoalRule, Task, TaskStatus, User
 from app.services import tasks as tasks_service_module
+from app.services import week as week_service_module
 
 pytestmark = pytest.mark.integration
 
@@ -490,6 +492,112 @@ def test_create_rejects_a_date_before_today_in_the_user_timezone(
     assert past.json()["fields"] == {"scheduled_date": "Scheduled date cannot be before today"}
     assert today.status_code == 201
     assert future.status_code == 201
+
+
+def test_log_records_done_goal_work_on_today_in_the_user_timezone(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Sunday 22:30 UTC is already Monday 01:30 in Istanbul, the first day of a new week.
+    freeze_task_service_time(
+        monkeypatch,
+        observed_at=datetime(2026, 9, 27, 22, 30, tzinfo=UTC),
+    )
+    monkeypatch.setattr(week_service_module, "datetime", tasks_service_module.datetime)
+    headers = bearer(register(client, "log-task@example.com"))
+    area = create_area(client, headers, "Music")
+    goal = create_goal(client, headers, area_id=str(area["id"]), title="Beats")
+
+    logged = client.post(
+        "/api/v1/tasks/log",
+        json={"goal_id": goal["id"], "duration_minutes": 90},
+        headers=headers,
+    )
+    week = client.get("/api/v1/week", headers=headers)
+
+    assert logged.status_code == 201
+    task_id = logged.json()["id"]
+    assert logged.json() == {
+        "id": task_id,
+        "goal_id": goal["id"],
+        "rule_id": None,
+        "parent_id": None,
+        "title": "Beats",
+        "occurrence_date": None,
+        "scheduled_date": "2026-09-28",
+        "due_date": None,
+        "priority": None,
+        "start_time": None,
+        "duration_minutes": 90,
+        "end_time": None,
+        "period_start": "2026-09-28",
+        "status": "DONE",
+        "completed_at": "2026-09-27T22:30:00Z",
+    }
+    # The hour and a half counts toward the new week at once, as done rather than planned.
+    assert week.status_code == 200
+    assert [(item["title"], item["done"], item["planned"]) for item in week.json()["goals"]] == [
+        ("Beats", 1.5, 0)
+    ]
+    # From then on it is ordinary goal work.
+    unchecked = client.delete(f"/api/v1/tasks/{task_id}/check", headers=headers)
+    assert unchecked.status_code == 200
+    assert unchecked.json()["status"] == "PENDING"
+
+    with db_session.begin():
+        user = get_user(db_session, "log-task@example.com")
+        assert db_session.scalars(select(Task.id).where(Task.user_id == user.id)).all() == [
+            int(task_id)
+        ]
+
+
+def test_log_needs_an_owned_goal_in_an_active_area_and_a_valid_duration(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    headers = bearer(register(client, "log-task-checks@example.com"))
+    stranger_headers = bearer(register(client, "log-task-stranger@example.com"))
+    area = create_area(client, headers, "Music")
+    goal = create_goal(client, headers, area_id=str(area["id"]), title="Beats")
+    old_area = create_area(client, headers, "Old")
+    old_goal = create_goal(client, headers, area_id=str(old_area["id"]), title="Old goal")
+    archived = client.post(
+        f"/api/v1/areas/{old_area['id']}/archive",
+        json={"archived": True},
+        headers=headers,
+    )
+    stranger_area = create_area(client, stranger_headers, "Private")
+    stranger_goal = create_goal(
+        client, stranger_headers, area_id=str(stranger_area["id"]), title="Private"
+    )
+
+    def log(payload: dict[str, object]) -> Response:
+        return client.post("/api/v1/tasks/log", json=payload, headers=headers)
+
+    strangers = log({"goal_id": stranger_goal["id"], "duration_minutes": 60})
+    archived_goal = log({"goal_id": old_goal["id"], "duration_minutes": 60})
+    missing_goal = log({"goal_id": "999999", "duration_minutes": 60})
+    no_goal = log({"duration_minutes": 60})
+    no_duration = log({"goal_id": goal["id"]})
+    off_step = log({"goal_id": goal["id"], "duration_minutes": 50})
+    too_long = log({"goal_id": goal["id"], "duration_minutes": 1455})
+
+    assert archived.status_code == 200
+    for response in (strangers, archived_goal, missing_goal):
+        assert response.status_code == 404
+    for response, field in (
+        (no_goal, "goal_id"),
+        (no_duration, "duration_minutes"),
+        (off_step, "duration_minutes"),
+        (too_long, "duration_minutes"),
+    ):
+        assert response.status_code == 422
+        assert field in response.json()["fields"]
+
+    with db_session.begin():
+        user = get_user(db_session, "log-task-checks@example.com")
+        assert db_session.scalars(select(Task.id).where(Task.user_id == user.id)).all() == []
 
 
 def test_update_task_changes_only_editable_task_values(client: TestClient) -> None:

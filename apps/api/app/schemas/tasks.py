@@ -44,6 +44,13 @@ class CreateTaskRequest(BaseModel):
     duration_minutes: DurationMinutes | None = None
 
 
+class LogTaskRequest(BaseModel):
+    """Goal work already done today, recorded without planning it first."""
+
+    goal_id: ResourceId
+    duration_minutes: DurationMinutes
+
+
 class UpdateTaskRequest(BaseModel):
     title: TaskTitle | None = None
     scheduled_date: date | None = None

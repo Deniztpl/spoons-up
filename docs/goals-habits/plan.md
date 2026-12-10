@@ -384,6 +384,15 @@ A goal is a weekly quota of hours, not a list of sessions owed. A missed session
 - Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`; update the API and web tests
 - **Done when:** a goal task left undone yesterday reads as not planned in the hours panel and is not in Left behind, and a goal task moved into next week shows in next week's panel and leaves this week's planned
 
+## Slice 8 follow-up — Quick Log
+
+Log goal work already done in a few taps, without putting it on the calendar first.
+
+- API: `POST /tasks/log` with `goal_id` and `duration_minutes` creates an untimed ad-hoc task of that goal on the user's today and completes it in one transaction; tests cover its hours counting toward the week, today in the user's timezone across midnight, another user's goal, an archived area and invalid durations
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: a `Log` action in the Today header after `+ Goal` and `+ Journal` opens a small form with the `Area - Goal` and the shared duration control, one hour to start; logging refreshes Today and the week panel, where the work shows checked
+- **Done when:** logging an hour of a goal from the phone shows it checked on Today and adds the hour to that goal on the week panel and on Week
+
 ## Slice 9 — Routines — DONE
 
 Daily checklists in Morning, Noon and Evening slots on their own page, standalone from areas, habits, goals, tasks, Journal and Today. The routine day turns at a configurable time, 02:00 by default, and every check is kept for the page's percentages. Notifications move to Slice 10.

@@ -8,6 +8,7 @@ from app.schemas.errors import ErrorResponse, ValidationErrorResponse
 from app.schemas.tasks import (
     ChangeRepeatRequest,
     CreateTaskRequest,
+    LogTaskRequest,
     RepeatTaskRequest,
     TaskResponse,
     UpdateTaskRequest,
@@ -35,6 +36,20 @@ def create_task(
     task_service: TaskServiceDependency,
 ) -> TaskResponse:
     return task_service.create(payload, user_id=current_user.id)
+
+
+@router.post(
+    "/log",
+    response_model=TaskResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=READ_RESPONSES,
+)
+def log_task(
+    payload: LogTaskRequest,
+    current_user: CurrentUserDependency,
+    task_service: TaskServiceDependency,
+) -> TaskResponse:
+    return task_service.log(payload, user_id=current_user.id)
 
 
 @router.patch("/{task_id}", response_model=TaskResponse, responses=READ_RESPONSES)

@@ -135,9 +135,9 @@ apps/web/src/
   the area panel. A save sends only what changed, because a rule write redraws
   that rule's untouched pending tasks.
 - Task API calls belong to `features/tasks`, for the today screen now and the
-  calendar later. `useTaskForm` owns task create, edit and delete flows; the
-  today screen's view state, check-off flow, task cards and their progress
-  rail belong to `features/today`.
+  calendar later. `useTaskForm` owns task create, edit and delete flows, and
+  `useQuickLog` the Log flow; the today screen's view state, check-off flow,
+  task cards and their progress rail belong to `features/today`.
 - Week's pointer editing, selection, copy and paste, keyboard shortcuts, the
   Only this / This and following question and the hours panel belong to
   `features/week`. They use no drag-and-drop or state library.

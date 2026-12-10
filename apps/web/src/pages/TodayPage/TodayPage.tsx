@@ -2,13 +2,16 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { AppLayout } from "../../components/layout/AppLayout";
+import { CheckIcon } from "../../components/ui/CheckIcon";
 import { useAreaLookup } from "../../features/areas/hooks/useAreaLookup";
 import type { AuthActionResult } from "../../features/auth/AuthContext";
 import { JournalTaskDialog } from "../../features/journal/components/JournalTaskDialog";
 import { OpenStepsDialog } from "../../features/journal/components/OpenStepsDialog";
 import { useJournalTaskForm } from "../../features/journal/hooks/useJournalTaskForm";
 import { useProgress } from "../../features/results/hooks/useProgress";
+import { QuickLogDialog } from "../../features/tasks/components/QuickLogDialog";
 import { TaskFormDialog } from "../../features/tasks/components/TaskFormDialog";
+import { useQuickLog } from "../../features/tasks/hooks/useQuickLog";
 import { useTaskForm } from "../../features/tasks/hooks/useTaskForm";
 import type { LeftBehindItem, Today, TodayTask } from "../../features/today/api/todayApi";
 import { TodayHabitList } from "../../features/today/components/TodayHabitList";
@@ -52,6 +55,7 @@ export function TodayPage({
     onDeleted: reloadAll,
   });
   const journalForm = useJournalTaskForm({ onSaved: reloadAll });
+  const quickLog = useQuickLog({ onLogged: reloadAll });
   const [view, setView] = useState<TodayView>("daily");
   const [confirmingTask, setConfirmingTask] = useState<TodayTask | null>(null);
   const { today } = todayState;
@@ -131,6 +135,15 @@ export function TodayPage({
                   >
                     <span aria-hidden="true">+</span>
                     Journal
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Log done work"
+                    className={addButtonClassName}
+                    onClick={quickLog.open}
+                  >
+                    <CheckIcon className="size-3" />
+                    Log
                   </button>
                 </div>
               ) : null}
@@ -264,6 +277,21 @@ export function TodayPage({
           onDurationChange={journalForm.setDurationMinutes}
           onSubmit={() => void journalForm.save()}
           onClose={journalForm.close}
+        />
+      ) : null}
+
+      {quickLog.draft ? (
+        <QuickLogDialog
+          draft={quickLog.draft}
+          areas={quickLog.areas}
+          goals={quickLog.goals}
+          optionsError={quickLog.optionsError}
+          error={quickLog.formError}
+          isSaving={quickLog.isSaving}
+          onGoalChange={quickLog.setGoalId}
+          onDurationChange={quickLog.setDurationMinutes}
+          onSubmit={() => void quickLog.save()}
+          onClose={quickLog.close}
         />
       ) : null}
 

@@ -61,6 +61,17 @@ function area(id: string, name: string) {
   return { id, name, archived_at: null, unarchived_at: null, created_at: "2026-09-22T09:00:00Z" };
 }
 
+function goal(id: string, areaId: string, title: string) {
+  return {
+    id,
+    area_id: areaId,
+    title,
+    weekly_target: 4,
+    created_at: "2026-09-24T07:00:00Z",
+    rules: [],
+  };
+}
+
 function todayResponse(overrides: Record<string, unknown> = {}) {
   return Response.json({
     date: "2026-09-24",
@@ -880,6 +891,94 @@ describe("Today page", () => {
     );
     expect(screen.getByRole("checkbox", { name: "Read" })).toBeInTheDocument();
     expect(moved).toEqual(["520", "521"]);
+  });
+
+  it("logs goal work already done on today from the header", async () => {
+    let logged = false;
+    const loggedTask = {
+      ...todayTask("530", "CS Block", [null, null], 120, "DONE"),
+      rule_id: null,
+      occurrence_date: null,
+    };
+    const fetchMock = vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === "/api/v1/today") {
+        return todayResponse({ tasks: logged ? [loggedTask] : [] });
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/areas") {
+        return Response.json({ areas: [area("3", "SWE"), area("4", "Finance")] });
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/goals") {
+        return Response.json({ goals: [goal("7", "4", "CS Block")] });
+      }
+      if (request.method === "POST" && url.pathname === "/api/v1/tasks/log") {
+        // Only the goal and its hours: the server puts the work on today, already done.
+        expect(await request.clone().json()).toEqual({ goal_id: "7", duration_minutes: 120 });
+        logged = true;
+        return Response.json(
+          { ...loggedTask, due_date: null, priority: null, completed_at: "2026-09-24T09:00:00Z" },
+          { status: 201 },
+        );
+      }
+      throw new Error(`Unexpected request: ${request.method} ${url.pathname}`);
+    });
+    stubFetch(fetchMock);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Log done work" }));
+    const dialog = screen.getByRole("dialog", { name: "Log work" });
+    const goalSelect = within(dialog).getByLabelText("Goal");
+    await within(goalSelect).findByRole("option", { name: "Finance - CS Block" });
+    // Nothing to plan: no date, time or schedule, and an hour to start.
+    expect(within(dialog).queryByLabelText("Date")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Start time")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: "Repeat" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("spinbutton", { name: "Duration" })).toHaveAttribute(
+      "aria-valuenow",
+      "60",
+    );
+    expect(within(dialog).getByRole("button", { name: "Log" })).toBeDisabled();
+
+    await user.selectOptions(goalSelect, "7");
+    await user.click(within(dialog).getByRole("button", { name: "2 hours" }));
+    await user.click(within(dialog).getByRole("button", { name: "Log" }));
+
+    expect(await screen.findByRole("checkbox", { name: "CS Block" })).toBeChecked();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the log form open and explains why when logging fails", async () => {
+    stubFetch(async (request: Request) => {
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === "/api/v1/today") {
+        return todayResponse();
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/areas") {
+        return Response.json({ areas: [area("4", "Finance")] });
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/goals") {
+        return Response.json({ goals: [goal("7", "4", "CS Block")] });
+      }
+      if (request.method === "POST" && url.pathname === "/api/v1/tasks/log") {
+        return Response.json({ code: "not_found", message: "Not found" }, { status: 404 });
+      }
+      throw new Error(`Unexpected request: ${request.method} ${url.pathname}`);
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Log done work" }));
+    const dialog = screen.getByRole("dialog", { name: "Log work" });
+    const goalSelect = within(dialog).getByLabelText("Goal");
+    await within(goalSelect).findByRole("option", { name: "Finance - CS Block" });
+    await user.selectOptions(goalSelect, "7");
+    await user.click(within(dialog).getByRole("button", { name: "Log" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This task, area or goal no longer exists.",
+    );
+    expect(within(dialog).getByLabelText("Goal")).toHaveValue("7");
   });
 
   it("points to areas when there are no habits yet", async () => {
