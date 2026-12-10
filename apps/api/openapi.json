@@ -1106,6 +1106,29 @@
         "title": "LeftBehindResponse",
         "type": "object"
       },
+      "LogTaskRequest": {
+        "description": "Goal work already done today, recorded without planning it first.",
+        "properties": {
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 15.0,
+            "multipleOf": 15.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "goal_id": {
+            "pattern": "^[0-9]+$",
+            "title": "Goal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal_id",
+          "duration_minutes"
+        ],
+        "title": "LogTaskRequest",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -4941,6 +4964,72 @@
           }
         ],
         "summary": "Create Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/log": {
+      "post": {
+        "operationId": "log_task_api_v1_tasks_log_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Log Task",
         "tags": [
           "tasks"
         ]

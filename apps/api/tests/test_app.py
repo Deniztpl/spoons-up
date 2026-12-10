@@ -35,6 +35,7 @@ def test_openapi_smoke() -> None:
         "/api/v1/routines/settings",
         "/api/v1/rules/{rule_id}",
         "/api/v1/tasks",
+        "/api/v1/tasks/log",
         "/api/v1/tasks/{task_id}",
         "/api/v1/tasks/{task_id}/check",
         "/api/v1/tasks/{task_id}/repeat",
