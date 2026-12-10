@@ -5,9 +5,15 @@ import { apiClient } from "../../../lib/api";
 export type CreateTaskFields = components["schemas"]["CreateTaskRequest"];
 export type UpdateTaskFields = components["schemas"]["UpdateTaskRequest"];
 export type ChangeRepeatFields = components["schemas"]["ChangeRepeatRequest"];
+export type LogTaskFields = components["schemas"]["LogTaskRequest"];
 
 export function createTask(task: CreateTaskFields) {
   return apiClient.POST("/api/v1/tasks", { body: task });
+}
+
+// Quick Log: goal work already done, put on today and completed in one request.
+export function logTask(fields: LogTaskFields) {
+  return apiClient.POST("/api/v1/tasks/log", { body: fields });
 }
 
 export function updateTask(taskId: string, changes: UpdateTaskFields) {
