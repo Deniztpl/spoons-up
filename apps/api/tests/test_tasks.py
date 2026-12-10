@@ -696,7 +696,7 @@ def test_update_rejects_time_without_a_schedule_and_due_date_on_a_step_or_goal(
     assert goal_due.json()["fields"] == step_due.json()["fields"]
 
 
-def test_moving_a_generated_task_keeps_its_occurrence_and_period(
+def test_moving_a_generated_task_keeps_its_occurrence_and_takes_its_week_along(
     client: TestClient,
     db_session: Session,
 ) -> None:
@@ -729,11 +729,20 @@ def test_moving_a_generated_task_keeps_its_occurrence_and_period(
         json={"scheduled_date": "2026-10-01"},
         headers=headers,
     )
+    # Back into an earlier week: today, Sunday 27 September.
+    moved_back = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"scheduled_date": "2026-09-27"},
+        headers=headers,
+    )
 
     assert moved.status_code == 200
     assert moved.json()["scheduled_date"] == "2026-10-01"
     assert moved.json()["occurrence_date"] == "2026-09-20"
-    assert moved.json()["period_start"] == "2026-09-14"
+    assert moved.json()["period_start"] == "2026-09-28"
+    assert moved_back.status_code == 200
+    assert moved_back.json()["occurrence_date"] == "2026-09-20"
+    assert moved_back.json()["period_start"] == "2026-09-21"
 
 
 def test_completing_a_journal_parent_clears_only_pending_step_plans(

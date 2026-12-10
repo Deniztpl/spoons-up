@@ -200,9 +200,12 @@ class TaskService:
             duration_minutes = (
                 payload.duration_minutes if "duration_minutes" in fields else task.duration_minutes
             )
+            # Goal work counts toward the week it sits in, so a move takes its week along. Journal
+            # work keeps the week it was first scheduled in.
+            moves_goal_work = task.goal_id is not None and "scheduled_date" in fields
             if clearing_due_date:
                 period_start = None
-            elif task.scheduled_date is None and scheduled_date is not None:
+            elif scheduled_date is not None and (task.scheduled_date is None or moves_goal_work):
                 user = self.user_repository.get_by_id(user_id)
                 if user is None:
                     raise NotFoundError
@@ -216,7 +219,7 @@ class TaskService:
             update_scheduled_date = "scheduled_date" in fields or due_date_supplied
             update_start_time = "start_time" in fields or clearing_due_date
             update_period_start = clearing_due_date or (
-                update_scheduled_date and task.scheduled_date is None
+                update_scheduled_date and (task.scheduled_date is None or moves_goal_work)
             )
             update_end_time = bool({"start_time", "duration_minutes"} & fields) or clearing_due_date
             self.task_repository.update(

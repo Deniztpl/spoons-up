@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -162,7 +163,7 @@ def test_progress_counts_requirements_only_on_their_active_days(
     assert body["percent"] == 7
 
 
-def test_progress_counts_a_task_moved_to_next_week_toward_its_original_week(
+def test_progress_counts_a_task_moved_to_next_week_toward_that_week(
     client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
@@ -190,19 +191,28 @@ def test_progress_counts_a_task_moved_to_next_week_toward_its_original_week(
         headers=headers,
     )
     completed = client.post(f"/api/v1/tasks/{task['id']}/check", headers=headers)
-    response = client.get("/api/v1/progress", headers=headers)
+    this_week = client.get("/api/v1/progress", headers=headers)
+    # Tuesday of the following week.
+    freeze_progress_service_time(monkeypatch, observed_at=datetime(2026, 9, 29, 12, tzinfo=UTC))
+    next_week = client.get("/api/v1/progress", headers=headers)
 
     assert moved.status_code == 200
     assert moved.json()["scheduled_date"] == "2026-09-29"
-    assert moved.json()["period_start"] == "2026-09-21"
+    assert moved.json()["period_start"] == "2026-09-28"
     assert completed.status_code == 200
-    body = response.json()
-    assert body["period_start"] == "2026-09-21"
-    [coding] = body["areas"]
-    assert [(item["title"], item["target"], item["done"]) for item in coding["requirements"]] == [
-        ("Deep work", 2, 1),
-    ]
-    assert body["percent"] == 50
+
+    def deep_work(response: Response) -> tuple[str, list[tuple[str, int, float]], int]:
+        assert response.status_code == 200
+        body = response.json()
+        [coding] = body["areas"]
+        requirements = [
+            (item["title"], item["target"], item["done"]) for item in coding["requirements"]
+        ]
+        return body["period_start"], requirements, body["percent"]
+
+    # The week it left gets nothing; the week it now sits in gets its hour.
+    assert deep_work(this_week) == ("2026-09-21", [("Deep work", 2, 0)], 0)
+    assert deep_work(next_week) == ("2026-09-28", [("Deep work", 2, 1)], 50)
 
 
 def test_progress_uses_the_users_week_start_and_local_date(
