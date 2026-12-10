@@ -557,6 +557,23 @@ A non-null `scheduled_date`, including one derived from `due_date`, cannot be ea
 | 404 `not_found` | no such goal or parent, including one owned by another user |
 | 422 `validation_error` | an invalid goal/Journal/step field combination; a non-null schedule before today; a time without a schedule; missing Journal title; a title supplied for a goal task; a goal task without `duration_minutes`; nested steps; or an invalid `duration_minutes` |
 
+#### POST /tasks/log
+
+Quick Log: goal work already done, recorded without planning it first.
+
+```json
+{ "goal_id": "7", "duration_minutes": 90 }
+```
+
+Both fields are required. The server verifies the goal through its active area and, in one transaction, creates an ad-hoc task of that goal on the user's today and completes it.
+
+**201** — the created task with `status: "DONE"` and `completed_at` set. `title` comes from the goal; `scheduled_date` is today in the user's timezone and `period_start` its week; `rule_id`, `occurrence_date`, `start_time` and `end_time` are null. Its hours count toward the goal's `done` at once, and it is unchecked, edited or deleted like any other task.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such goal, including one owned by another user or under an archived area |
+| 422 `validation_error` | a missing or malformed `goal_id`, or a missing or invalid `duration_minutes` (see **Durations**) |
+
 #### PATCH /tasks/{id}
 
 ```json
