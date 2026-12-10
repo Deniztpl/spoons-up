@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.periods import get_week_start
 from app.models import GoalRule, Task, TaskStatus, User
+from app.services import tasks as tasks_service_module
 from app.services import week as week_service_module
 
 pytestmark = pytest.mark.integration
@@ -313,8 +314,10 @@ def test_week_leaves_unscheduled_journal_work_out_and_lists_far_due_items_later(
 def test_week_splits_each_targeted_goal_into_done_and_planned_hours(
     client: TestClient,
     db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Today is Thursday 2026-09-24, in the week of 2026-09-21.
+    # Today is Thursday 2026-09-24, in the week of 2026-09-21; the move below checks it too.
+    monkeypatch.setattr(tasks_service_module, "datetime", week_service_module.datetime)
     headers = bearer(register(client, "week-hours@example.com"))
     coding_id = str(create_area(client, headers, "Coding")["id"])
     music_id = str(create_area(client, headers, "Music")["id"])
@@ -336,9 +339,8 @@ def test_week_splits_each_targeted_goal_into_done_and_planned_hours(
                 status=status,
             )
 
-        # Moved into the following week, it still belongs to this one.
-        moved = beats(date(2026, 9, 29), 60)
-        moved.period_start = date(2026, 9, 21)
+        # Moved into the following week below, so it counts there.
+        moved = beats(date(2026, 9, 25), 60)
         db_session.add_all(
             [
                 beats(date(2026, 9, 21), 240, TaskStatus.DONE),
@@ -360,10 +362,19 @@ def test_week_splits_each_targeted_goal_into_done_and_planned_hours(
                 beats(date(2026, 9, 28), 120),
             ]
         )
+        db_session.flush()
+        moved_id = moved.id
 
+    move = client.patch(
+        f"/api/v1/tasks/{moved_id}",
+        json={"scheduled_date": "2026-09-29"},
+        headers=headers,
+    )
     current = client.get("/api/v1/week", headers=headers)
     following = client.get("/api/v1/week", params={"start": "2026-09-28"}, headers=headers)
 
+    assert move.status_code == 200
+    assert move.json()["period_start"] == "2026-09-28"
     assert current.status_code == 200
     assert current.json()["goals"] == [
         {
@@ -380,14 +391,14 @@ def test_week_splits_each_targeted_goal_into_done_and_planned_hours(
             "title": "Beats",
             "target": 20,
             "done": 4.75,
-            "planned": 4.5,
+            "planned": 3.5,
         },
     ]
     assert [
         (goal["title"], goal["done"], goal["planned"]) for goal in following.json()["goals"]
     ] == [
         ("Deep work", 0, 0),
-        ("Beats", 0, 2),
+        ("Beats", 0, 3),
     ]
 
 

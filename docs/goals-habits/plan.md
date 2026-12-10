@@ -374,6 +374,16 @@ Hours replace blocks as the one measure of work: a task's duration is its size, 
 - Manually plan a 20h goal as 4h × 5 with timed and untimed tasks, leave one undone on a past day and watch its hours move from planned to not planned, copy a task onto two days, delete one with the key, and move a repeating task to a later day and time with This and following and see that week's sessions up to the drop day skipped and later weeks keep their days at the new time
 - **Done when:** a goal's target and progress read in hours on Week, Areas and Growth; a task is moved, resized, drawn, copied, pasted and deleted on Week without opening its form; and This and following gives the task's session and the later ones the new time and length while the schedule's days stay
 
+## Slice 8 follow-up — Missed and moved goal work
+
+A goal is a weekly quota of hours, not a list of sessions owed. A missed session already reads as not planned in the hours panel, so Left behind keeps only Journal work, and goal work moved to another week counts there.
+
+- Left behind lists pending Journal work from earlier days only; goal tasks never appear. `left_behind` items drop `goal_id`, `source_type` and `source_label`, and rows show the title, date and time with `Move to today`
+- Moving a goal task to another week moves its `period_start` with it, so its hours count toward the week it now sits in and leave the week it came from; Journal work keeps the week it was first scheduled in
+- No data is rewritten: a goal task moved across a week before this change keeps its old week until it is moved again
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`; update the API and web tests
+- **Done when:** a goal task left undone yesterday reads as not planned in the hours panel and is not in Left behind, and a goal task moved into next week shows in next week's panel and leaves this week's planned
+
 ## Slice 9 — Routines — DONE
 
 Daily checklists in Morning, Noon and Evening slots on their own page, standalone from areas, habits, goals, tasks, Journal and Today. The routine day turns at a configurable time, 02:00 by default, and every check is kept for the page's percentages. Notifications move to Slice 10.

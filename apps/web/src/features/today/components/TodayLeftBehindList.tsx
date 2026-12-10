@@ -1,12 +1,9 @@
-import type { Area } from "../../areas/api/areasApi";
-import { areaColorClass } from "../../areas/areaColor";
 import type { LeftBehindItem } from "../api/todayApi";
 
 type TodayLeftBehindListProps = {
   items: LeftBehindItem[];
   // The user's today, so an older year shows on the date.
   today: string;
-  areaByGoalId: ReadonlyMap<string, Area>;
   pendingTaskIds: string[];
   onMove: (item: LeftBehindItem) => void;
 };
@@ -19,37 +16,26 @@ const dayWithYearFormat = new Intl.DateTimeFormat("en", {
   year: "numeric",
 });
 
-// Earlier work still open, oldest first; the only action is bringing it to today.
-export function TodayLeftBehindList({
-  items,
-  today,
-  areaByGoalId,
-  pendingTaskIds,
-  onMove,
-}: TodayLeftBehindListProps) {
+// Journal work still open from earlier days, oldest first; the only action is bringing it to
+// today. Goal work never comes here: a missed session's hours are free again in its week.
+export function TodayLeftBehindList({ items, today, pendingTaskIds, onMove }: TodayLeftBehindListProps) {
   return (
     <ul aria-label="Left behind" className="flex flex-col gap-2">
       {items.map((item) => {
-        const area = item.goal_id ? areaByGoalId.get(item.goal_id) : undefined;
         const isPending = pendingTaskIds.includes(item.id);
         const titleId = `left-behind-${item.id}-title`;
         return (
           <li
             key={item.id}
-            className={`flex items-center gap-3 rounded-[10px] bg-card py-2.5 pl-[13px] pr-2.5 shadow-[0_1px_0_rgb(28_43_33/0.06),0_0_0_1px_rgb(28_43_33/0.07)] ${areaColorClass(area)}`}
+            className="flex items-center gap-3 rounded-[10px] bg-card py-2.5 pl-[13px] pr-2.5 shadow-[0_1px_0_rgb(28_43_33/0.06),0_0_0_1px_rgb(28_43_33/0.07)]"
           >
             <div className="min-w-0 flex-1">
               <p id={titleId} className="truncate text-sm font-medium text-ink">
                 {item.title}
               </p>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-ink-soft">
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-area" />
-                <span className="truncate">{item.source_label}</span>
-                <span aria-hidden="true">·</span>
-                <span className="shrink-0 whitespace-nowrap tabular-nums">
-                  {dayLabel(item.scheduled_date, today)}
-                  {item.start_time ? ` · ${item.start_time}` : ""}
-                </span>
+              <p className="mt-0.5 whitespace-nowrap text-[11.5px] tabular-nums text-ink-soft">
+                {dayLabel(item.scheduled_date, today)}
+                {item.start_time ? ` · ${item.start_time}` : ""}
               </p>
             </div>
             <button

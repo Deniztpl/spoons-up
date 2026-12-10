@@ -514,7 +514,7 @@ The task's identity and calendar fields mean different things:
 - `scheduled_date` — where the task sits now. This is what Today and Week draw. It may be null only on Journal work.
 - `due_date` — the optional deadline or event date of a top-level Journal item. Steps and goal tasks never have one.
 - `priority` — the optional `HIGH`, `MEDIUM` or `LOW` of a top-level Journal item. Steps and goal tasks never have one.
-- `period_start` — the week identity fixed when the task is first scheduled. It is null exactly while `scheduled_date` is null. Moving a scheduled task does not change it; scheduling it again after it was cleared derives a new value.
+- `period_start` — the week the task counts toward. It is null exactly while `scheduled_date` is null. On a goal task it is always the week `scheduled_date` falls in, so moving the task to another week moves it too. On Journal work it is fixed when the task is first scheduled: moving the task does not change it, and scheduling it again after it was cleared derives a new value.
 - `parent_id` — the top-level Journal item that owns this step. Null on goal tasks and top-level Journal items. Nesting stops at one level.
 - `start_time` and `duration_minutes` — independent. `start_time` is nullable. `duration_minutes` is the task's size (see **Durations**): required on goal tasks, where a completed task adds it to its goal's week, and nullable on Journal work. `end_time` is present only when both time and duration exist.
 
@@ -575,11 +575,11 @@ All fields are optional. Send null for `start_time` or `duration_minutes` to cle
 
 `due_date` is editable only on a top-level Journal item and may be null. Supplying a date also sets `scheduled_date` to it. Supplying `due_date: null` clears `scheduled_date`, `period_start`, `start_time` and `end_time` so the item leaves Today and Week; its duration remains as optional size information. If `due_date` is absent, planning and moving through `scheduled_date` never changes the saved due date.
 
-Supplying a date for a previously unscheduled Journal item or step derives `period_start`. Further moves keep that identity fixed. A goal task always remains scheduled. A task update never changes its rule; the client patches the linked rule separately when schedule days are edited, or uses `PATCH /tasks/{id}/repeat` for Week's This and following.
+Supplying a date for a previously unscheduled Journal item or step derives `period_start`. Further moves of Journal work keep it fixed. Moving a goal task derives `period_start` again from its new `scheduled_date`, so the task counts toward the week it now sits in. A goal task always remains scheduled. A task update never changes its rule; the client patches the linked rule separately when schedule days are edited, or uses `PATCH /tasks/{id}/repeat` for Week's This and following.
 
 When supplied, `scheduled_date` cannot be earlier than today in the user's timezone. There is no upper bound.
 
-**200** — the updated task. `occurrence_date` never changes here. `period_start` follows the first-schedule and clear rules above.
+**200** — the updated task. `occurrence_date` never changes here. `period_start` follows the rules above.
 
 Changing a timed task updates its reminder. Clearing its time cancels the reminder; adding a time creates one.
 
@@ -957,12 +957,9 @@ The Today screen: a daily view with habits and the day's tasks, a weekly view wi
       {
         "id": "520",
         "title": "Pay the invoice",
-        "goal_id": null,
         "parent_id": null,
         "scheduled_date": "2026-09-17",
-        "start_time": "14:00",
-        "source_type": "JOURNAL",
-        "source_label": "Journal"
+        "start_time": "14:00"
       }
     ]
   }
@@ -987,12 +984,9 @@ The scheduled task shape is shared by `/today`, `/week` and `later_tasks`. A top
 
 in `parent`; its own `step_progress` is null. Goal tasks and Journal items without steps have both fields null. This context lets a step card show its parent's title and progress and lets the client confirm before completing a parent with open steps without another read.
 
-`left_behind` belongs to this screen and is returned here rather than through a separate endpoint. `count` always equals the number of items. It is calculated against the user's actual local today and current open week, even if the optional `date` query asks for another day:
+`left_behind` belongs to this screen and is returned here rather than through a separate endpoint. `count` always equals the number of items. It holds every pending goal-less task with a non-null `scheduled_date` before the user's actual local today, including steps, with no age limit, even if the optional `date` query asks for another day. Goal tasks are never included: a goal task left on an elapsed day drops out of `planned` in `GET /week`, so its hours already read as not planned there.
 
-- every pending goal-less task with a non-null `scheduled_date` before today, including steps, with no age limit;
-- pending goal tasks scheduled before today whose `period_start` is the current open week and whose scheduled day is inside that week.
-
-Rows are ordered by `scheduled_date`, non-null time before null time, then id. `source_type` is `JOURNAL` with label `Journal`, or `AREA` with the goal's current area name. The client hides the view when `count` is zero. `Move to today` patches only `scheduled_date`; it never changes a Journal due date or a task's existing `period_start`.
+Rows are ordered by `scheduled_date`, non-null time before null time, then id. The client hides the view when `count` is zero. `Move to today` patches only `scheduled_date`; it never changes a Journal due date or `period_start`.
 
 #### GET /week
 
@@ -1031,7 +1025,7 @@ Any date inside these three weeks works — the server resolves it to `period_st
 - `done` — the hours of its `DONE` tasks whose `period_start` is the shown week, as in `/progress`.
 - `planned` — the hours of its `PENDING` tasks whose `period_start` is the shown week and whose `scheduled_date` is today or later, by day rather than by time, so work still open earlier today counts. Pending work left on an elapsed day is not planned, so its hours are free to plan again.
 
-`done` and `planned` never overlap. The client derives the hours not planned as `max(target - done - planned, 0)` and shows anything past the target as extra. Because both follow `period_start`, a task moved into the following week still counts for the week it came from.
+`done` and `planned` never overlap. The client derives the hours not planned as `max(target - done - planned, 0)` and shows anything past the target as extra. Because both follow `period_start`, which moves with a goal task, a task moved into the following week counts there and leaves the week it came from.
 
 `later_tasks` makes tasks after the third week's end visible without letting the calendar navigate there. `count` and `items` come from this one read, and `count` always equals the number of items. Items are ordered by `scheduled_date`, then timed tasks by `start_time`, then untimed tasks. They are full task objects, the same shape as in `days`, so the client can open one in the task form to edit or delete it.
 

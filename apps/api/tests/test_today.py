@@ -520,7 +520,7 @@ def test_scheduled_journal_work_carries_its_item_and_step_progress(client: TestC
     assert later["Conference"]["step_progress"] == progress
 
 
-def test_left_behind_lists_earlier_pending_work_from_the_real_today(
+def test_left_behind_lists_earlier_pending_journal_work_from_the_real_today(
     client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
@@ -530,14 +530,7 @@ def test_left_behind_lists_earlier_pending_work_from_the_real_today(
     headers = bearer(register(client, "left-behind@example.com"))
     register(client, "left-behind-stranger@example.com")
     work = create_area(client, headers, "Work")
-    old = create_area(client, headers, "Old")
     deep_work = create_goal(client, headers, area_id=str(work["id"]), title="Deep work")
-    old_goal = create_goal(client, headers, area_id=str(old["id"]), title="Old goal")
-    archived = client.post(
-        f"/api/v1/areas/{old['id']}/archive",
-        json={"archived": True},
-        headers=headers,
-    )
 
     with db_session.begin():
         user = get_user(db_session, "left-behind@example.com")
@@ -571,13 +564,6 @@ def test_left_behind_lists_earlier_pending_work_from_the_real_today(
                 scheduled_date=date(2026, 9, 22),
                 start_time=time(9),
             ),
-            "focus": build_today_task(
-                user_id=user.id,
-                goal_id=goal_id,
-                title="Deep work",
-                scheduled_date=date(2026, 9, 23),
-                start_time=time(10),
-            ),
         }
         hidden = [
             build_today_task(
@@ -587,39 +573,33 @@ def test_left_behind_lists_earlier_pending_work_from_the_real_today(
                 scheduled_date=date(2026, 9, 22),
                 status=TaskStatus.DONE,
             ),
-            # Counts toward last week, even where it sits now.
+            # Today and later are not behind, even before the day asked for.
+            build_today_task(
+                user_id=user.id,
+                goal_id=None,
+                title="Water the plants",
+                scheduled_date=date(2026, 9, 24),
+            ),
+            build_today_task(
+                user_id=user.id,
+                goal_id=None,
+                title="Pick up the parcel",
+                scheduled_date=date(2026, 9, 25),
+            ),
+            # Goal work never waits here: the hours of a missed session are free again.
+            build_today_task(
+                user_id=user.id,
+                goal_id=goal_id,
+                title="Deep work",
+                scheduled_date=date(2026, 9, 23),
+                start_time=time(10),
+            ),
             build_today_task(
                 user_id=user.id,
                 goal_id=goal_id,
                 title="Deep work",
                 scheduled_date=date(2026, 9, 18),
                 period_start=date(2026, 9, 14),
-            ),
-            build_today_task(
-                user_id=user.id,
-                goal_id=goal_id,
-                title="Deep work",
-                scheduled_date=date(2026, 9, 22),
-                period_start=date(2026, 9, 14),
-            ),
-            build_today_task(
-                user_id=user.id,
-                goal_id=goal_id,
-                title="Deep work",
-                scheduled_date=date(2026, 9, 24),
-            ),
-            build_today_task(
-                user_id=user.id,
-                goal_id=goal_id,
-                title="Deep work",
-                scheduled_date=date(2026, 9, 22),
-                status=TaskStatus.DELETED,
-            ),
-            build_today_task(
-                user_id=user.id,
-                goal_id=int(str(old_goal["id"])),
-                title="Old goal",
-                scheduled_date=date(2026, 9, 22),
             ),
             build_today_task(
                 user_id=stranger.id,
@@ -636,10 +616,9 @@ def test_left_behind_lists_earlier_pending_work_from_the_real_today(
     # Another day asked for does not move where Left behind is measured from.
     response = client.get("/api/v1/today", params={"date": "2026-09-26"}, headers=headers)
 
-    assert archived.status_code == 200
     assert response.status_code == 200
 
-    def journal_row(
+    def row(
         name: str,
         title: str,
         day: str,
@@ -649,35 +628,22 @@ def test_left_behind_lists_earlier_pending_work_from_the_real_today(
         return {
             "id": ids[name],
             "title": title,
-            "goal_id": None,
             "parent_id": parent,
             "scheduled_date": day,
             "start_time": start,
-            "source_type": "JOURNAL",
-            "source_label": "Journal",
         }
 
     assert response.json()["left_behind"] == {
-        "count": 4,
+        "count": 3,
         "items": [
-            journal_row("lease", "Renew the lease", "2026-09-17", "14:00", None),
-            journal_row("slides", "Prepare the slides", "2026-09-22", "09:00", conference_id),
-            journal_row("bank", "Call the bank", "2026-09-22", None, None),
-            {
-                "id": ids["focus"],
-                "title": "Deep work",
-                "goal_id": deep_work["id"],
-                "parent_id": None,
-                "scheduled_date": "2026-09-23",
-                "start_time": "10:00",
-                "source_type": "AREA",
-                "source_label": "Work",
-            },
+            row("lease", "Renew the lease", "2026-09-17", "14:00", None),
+            row("slides", "Prepare the slides", "2026-09-22", "09:00", conference_id),
+            row("bank", "Call the bank", "2026-09-22", None, None),
         ],
     }
 
 
-def test_left_behind_work_moves_to_today_and_goal_work_leaves_at_the_week_turn(
+def test_left_behind_journal_work_moves_to_today_and_waits_past_the_week_turn(
     client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
@@ -692,18 +658,12 @@ def test_left_behind_work_moves_to_today_and_goal_work_leaves_at_the_week_turn(
         user = get_user(db_session, "left-behind-move@example.com")
         goal_id = int(str(deep_work["id"]))
         rows = {
+            # Missed goal work stays on its day, out of Left behind.
             "friday": build_today_task(
                 user_id=user.id,
                 goal_id=goal_id,
                 title="Deep work",
                 scheduled_date=date(2026, 9, 25),
-                start_time=time(9),
-            ),
-            "saturday": build_today_task(
-                user_id=user.id,
-                goal_id=goal_id,
-                title="Deep work",
-                scheduled_date=date(2026, 9, 26),
                 start_time=time(9),
             ),
             "lease": build_today_task(
@@ -719,11 +679,6 @@ def test_left_behind_work_moves_to_today_and_goal_work_leaves_at_the_week_turn(
         ids = {name: str(task.id) for name, task in rows.items()}
 
     before = client.get("/api/v1/today", headers=headers)
-    moved_goal = client.patch(
-        f"/api/v1/tasks/{ids['saturday']}",
-        json={"scheduled_date": "2026-09-27"},
-        headers=headers,
-    )
     moved_lease = client.patch(
         f"/api/v1/tasks/{ids['lease']}",
         json={"scheduled_date": "2026-09-27"},
@@ -738,17 +693,15 @@ def test_left_behind_work_moves_to_today_and_goal_work_leaves_at_the_week_turn(
         assert response.status_code == 200
         return [item["id"] for item in response.json()["left_behind"]["items"]]
 
-    assert left_behind(before) == [ids["friday"], ids["lease"], ids["saturday"]]
-    # Moving changes the day alone: the goal work keeps its week, the Journal item its due date.
-    assert moved_goal.status_code == 200
-    assert moved_goal.json()["scheduled_date"] == "2026-09-27"
-    assert moved_goal.json()["period_start"] == "2026-09-21"
+    assert left_behind(before) == [ids["lease"]]
+    # Moving changes the day alone: the Journal item keeps its due date and its week.
     assert moved_lease.status_code == 200
     assert moved_lease.json()["scheduled_date"] == "2026-09-27"
     assert moved_lease.json()["due_date"] == "2026-09-25"
-    assert left_behind(after) == [ids["friday"]]
-    assert [task["id"] for task in after.json()["tasks"]] == [ids["saturday"], ids["lease"]]
-    # Goal work stays with its closed week; Journal work waits until it is done.
+    assert moved_lease.json()["period_start"] == "2026-09-21"
+    assert left_behind(after) == []
+    assert [task["id"] for task in after.json()["tasks"]] == [ids["lease"]]
+    # Journal work waits until it is done, past the week turn.
     assert left_behind(next_week) == [ids["lease"]]
 
 
