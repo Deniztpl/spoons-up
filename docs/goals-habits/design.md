@@ -30,7 +30,7 @@ Personal task and habit tracking app. Areas group what you're trying to be consi
 
 **Habit mode is editable** — each entry carries its own `period_type`, so switching `DAILY` and `WEEKLY` leaves old rows readable at their original granularity.
 
-**Daily, weekly and left-behind views** — the today screen holds all three. Daily shows the day's timed tasks ordered by start time, then untimed tasks, above the `DAILY` habits; weekly shows `WEEKLY` habits alone. Left behind shows unfinished scheduled work from earlier days and is hidden when empty. One endpoint returns all three views' data. Quota progress lives in the area view.
+**Daily, weekly and left-behind views** — the today screen holds all three. Daily shows the day's timed tasks ordered by start time, then untimed tasks, above the `DAILY` habits; weekly shows `WEEKLY` habits alone. Left behind shows unfinished Journal work from earlier days and is hidden when empty. One endpoint returns all three views' data. Quota progress lives in the area view.
 
 **Hours are the unit** — time is the only measure of work. A task's duration is its size, a goal's weekly target is a number of hours, and its progress is the hours of its completed tasks; there is no separate block value. Hours are a plan to aim for, not a time sheet: a checked task counts its duration, and a week can go past its target.
 
@@ -67,7 +67,7 @@ Duration is assigned only while planning work onto a day. One duration control s
 
 **Journal exclusions** — the Journal list has no overdue/today/upcoming groups, progress slider, continue-tomorrow action, search or undo toast; a checked item moves to Completed and is reopened there. Planning has no leave-in-Journal or remove-from-plan action. Goal and Journal creation do not become tabs inside one shared form. Completing a parent never auto-completes its open steps.
 
-**Left behind** — Today adds a third view after Daily and Weekly, visible only when it has rows. It contains every pending goal-less task whose `scheduled_date` is before today, with no age limit, plus pending goal tasks from earlier days of the current open week whose `period_start` is that open week. Rows are oldest first and show their original date and time, `Journal` or the goal's area as their source, and only `Move to today`. Moving changes `scheduled_date` alone; a goal task keeps its original `period_start`. Journal work can appear both here and in the Journal picker.
+**Left behind** — Today adds a third view after Daily and Weekly, visible only when it has rows. It contains every pending goal-less task whose `scheduled_date` is before today, with no age limit. Rows are oldest first and show their original date and time and only `Move to today`; moving changes `scheduled_date` alone. Journal work can appear both here and in the Journal picker. Goal work never appears here: a goal task left undone on an elapsed day stays on its day, and the week hours panel already counts its hours as not planned again. Listing it as well would show the same gap twice and turn a weekly quota into a debt of particular sessions. Missed hours are planned again from the panel, or by moving the task on Week.
 
 **Week scope and task entry** — Week has three destinations: the user's current week and the two weeks after it. It never navigates into a past week or beyond the third. The header add action, drawing a range on an empty today-or-future slot and double-clicking one first ask for Goal or Journal, then open the corresponding component with the proposed date, start time and duration; the header action proposes today only. Elapsed slots remain visible and their pending tasks can be moved to today or later, but they are not creation, paste or drop targets. A task with no `scheduled_date` never appears.
 
@@ -95,7 +95,7 @@ Duration is assigned only while planning work onto a day. One duration control s
 
 **Occurrence identity** — `occurrence_date` records the date a rule produced and never changes while the task belongs to that rule; only Repeat on and off while editing set or clear it. `scheduled_date` is where the user actually put it.
 
-**Postpone** — `scheduled_date` moves; `occurrence_date` and `period_start` stay fixed, so a task dragged to next Monday still counts toward the week it belonged to.
+**Postpone** — `scheduled_date` moves and `occurrence_date` stays fixed. A goal task's `period_start` moves with it to the week it now sits in, so a task dragged to next Monday counts toward next week, and the week it left gets those hours back as not planned. Keeping the old week would credit work done next week to a week that is frozen by then, where it would count nowhere. Journal work keeps the `period_start` it was first scheduled with (see **Journal dates**); it counts toward no quota.
 
 **No scheduling in the past** — a non-null `scheduled_date` is compared with today in the user's timezone. `POST /tasks`, a `PATCH /tasks/{id}` that supplies it, and a due-date write that derives it reject an earlier date with `422 validation_error`; future dates have no upper bound. An existing item becomes overdue naturally as time passes.
 
@@ -426,7 +426,7 @@ UNIQUE (habit_id, period_type, period_start)
 | start_time | time | nullable |
 | duration_minutes | int | 15-minute steps up to 1440; required on goal tasks, where it is the contribution to the goal's weekly target; nullable on Journal work |
 | end_time | time | nullable, start_time + duration_minutes when both exist |
-| period_start | date | nullable exactly when `scheduled_date` is null; the week identity fixed when first scheduled |
+| period_start | date | nullable exactly when `scheduled_date` is null; on goal tasks the week `scheduled_date` falls in, moving with the task; on Journal work fixed when first scheduled |
 | status | text | PENDING \| DONE \| DELETED \| SKIPPED |
 | completed_at | timestamptz | nullable |
 | created_at | timestamptz | |
