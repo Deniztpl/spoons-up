@@ -812,28 +812,22 @@ describe("Today page", () => {
     expect(screen.getByRole("checkbox", { name: "Conference" })).toBeChecked();
   });
 
-  it("lists work left behind in its own view and moves it to today", async () => {
+  it("lists Journal work left behind in its own view and moves it to today", async () => {
     let moved: string[] = [];
     const rows = [
       {
         id: "520",
         title: "Renew the lease",
-        goal_id: null,
         parent_id: null,
         scheduled_date: "2026-09-17",
         start_time: "14:00",
-        source_type: "JOURNAL",
-        source_label: "Journal",
       },
       {
         id: "521",
-        title: "CS Block",
-        goal_id: "7",
+        title: "Call the bank",
         parent_id: null,
         scheduled_date: "2026-09-22",
         start_time: null,
-        source_type: "AREA",
-        source_label: "Finance",
       },
     ];
     const fetchMock = vi.fn(async (request: Request) => {
@@ -860,13 +854,13 @@ describe("Today page", () => {
     expect(screen.queryByRole("button", { name: "Add goal task" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "Read" })).not.toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Left behind" });
-    const [lease, block] = within(list).getAllByRole("listitem");
+    const [lease, bank] = within(list).getAllByRole("listitem");
     expect(lease).toHaveTextContent("Renew the lease");
-    expect(lease).toHaveTextContent("Journal");
     expect(lease).toHaveTextContent("Thu, Sep 17 · 14:00");
-    expect(block).toHaveTextContent("CS Block");
-    expect(block).toHaveTextContent("Finance");
-    expect(block).toHaveTextContent("Tue, Sep 22");
+    // Every row is Journal work, so none names a source.
+    expect(lease).not.toHaveTextContent("Journal");
+    expect(bank).toHaveTextContent("Call the bank");
+    expect(bank).toHaveTextContent("Tue, Sep 22");
 
     await user.click(within(lease!).getByRole("button", { name: "Move to today" }));
     expect(await within(views).findByRole("button", { name: "Left behind 1" })).toHaveAttribute(

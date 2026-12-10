@@ -58,12 +58,8 @@ class TodayService:
                 user_id=user_id,
                 target_date=resolved_date,
             )
-            # Left behind is measured from the real today and open week, whatever day is asked for.
-            left_behind = self.task_repository.list_left_behind(
-                user_id=user_id,
-                today=local_today,
-                week_start=get_week_start(local_today, week_start_day=user.week_start_day),
-            )
+            # Left behind is measured from the real today, whatever day is asked for.
+            left_behind = self.task_repository.list_left_behind(user_id=user_id, today=local_today)
 
             daily_habits: list[TodayHabitResponse] = []
             weekly_habits: list[TodayHabitResponse] = []
@@ -92,27 +88,9 @@ class TodayService:
                 ),
                 left_behind=LeftBehindResponse(
                     count=len(left_behind),
-                    items=[
-                        left_behind_item(task, area_name=area_name)
-                        for task, area_name in left_behind
-                    ],
+                    items=[LeftBehindItemResponse.model_validate(task) for task in left_behind],
                 ),
             )
-
-
-def left_behind_item(task: Task, *, area_name: str | None) -> LeftBehindItemResponse:
-    """A left-behind row names where the work comes from: the Journal, or its goal's area."""
-    is_journal = task.goal_id is None
-    return LeftBehindItemResponse(
-        id=str(task.id),
-        title=task.title,
-        goal_id=str(task.goal_id) if task.goal_id is not None else None,
-        parent_id=str(task.parent_id) if task.parent_id is not None else None,
-        scheduled_date=task.scheduled_date,
-        start_time=task.start_time,
-        source_type="JOURNAL" if is_journal else "AREA",
-        source_label="Journal" if is_journal else (area_name or ""),
-    )
 
 
 def scheduled_task_responses(

@@ -52,16 +52,13 @@ class TodayTaskResponse(BaseModel):
 
 
 class LeftBehindItemResponse(BaseModel):
-    model_config = ConfigDict(coerce_numbers_to_str=True)
+    model_config = ConfigDict(from_attributes=True, coerce_numbers_to_str=True)
 
     id: str
     title: str
-    goal_id: str | None
     parent_id: str | None
     scheduled_date: date
     start_time: time | None
-    source_type: Literal["JOURNAL", "AREA"]
-    source_label: str
 
     @field_serializer("start_time")
     def serialize_time(self, value: time | None) -> str | None:

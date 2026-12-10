@@ -175,7 +175,6 @@ export function TodayPage({
                 <TodayLeftBehindList
                   items={leftBehind.items}
                   today={today.date}
-                  areaByGoalId={areaLookup.areaByGoalId}
                   pendingTaskIds={todayState.pendingTaskIds}
                   onMove={(item) => void moveToToday(item)}
                 />

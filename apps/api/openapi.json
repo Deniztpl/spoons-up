@@ -1039,17 +1039,6 @@
       },
       "LeftBehindItemResponse": {
         "properties": {
-          "goal_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Goal Id"
-          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1068,18 +1057,6 @@
           "scheduled_date": {
             "format": "date",
             "title": "Scheduled Date",
-            "type": "string"
-          },
-          "source_label": {
-            "title": "Source Label",
-            "type": "string"
-          },
-          "source_type": {
-            "enum": [
-              "JOURNAL",
-              "AREA"
-            ],
-            "title": "Source Type",
             "type": "string"
           },
           "start_time": {
@@ -1101,12 +1078,9 @@
         "required": [
           "id",
           "title",
-          "goal_id",
           "parent_id",
           "scheduled_date",
-          "start_time",
-          "source_type",
-          "source_label"
+          "start_time"
         ],
         "title": "LeftBehindItemResponse",
         "type": "object"

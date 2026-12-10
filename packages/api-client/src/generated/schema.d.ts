@@ -833,8 +833,6 @@ export interface components {
         };
         /** LeftBehindItemResponse */
         LeftBehindItemResponse: {
-            /** Goal Id */
-            goal_id: string | null;
             /** Id */
             id: string;
             /** Parent Id */
@@ -844,13 +842,6 @@ export interface components {
              * Format: date
              */
             scheduled_date: string;
-            /** Source Label */
-            source_label: string;
-            /**
-             * Source Type
-             * @enum {string}
-             */
-            source_type: "JOURNAL" | "AREA";
             /** Start Time */
             start_time: string | null;
             /** Title */
