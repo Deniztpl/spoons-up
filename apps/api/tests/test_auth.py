@@ -317,6 +317,46 @@ def test_token_revoked_by_replay_detection_gets_no_grace(
     assert retry.status_code == 401
 
 
+def test_replay_detection_ends_the_grace_of_recent_rotations(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    first = register(client)
+    second = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": first["refresh_token"]},
+    ).json()
+    client.post("/api/v1/auth/refresh", json={"refresh_token": second["refresh_token"]})
+    _backdate_revocation(db_session, first["refresh_token"], seconds=121)
+
+    replay = client.post("/api/v1/auth/refresh", json={"refresh_token": first["refresh_token"]})
+    # Rotated seconds ago, so it would be inside the grace without replay detection.
+    recent = client.post("/api/v1/auth/refresh", json={"refresh_token": second["refresh_token"]})
+
+    assert replay.status_code == 401
+    assert recent.status_code == 401
+
+
+def test_logout_ends_the_grace_of_the_token_it_replaced(client: TestClient) -> None:
+    original = register(client)
+    rotated = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": original["refresh_token"]},
+    ).json()
+    client.post(
+        "/api/v1/auth/logout",
+        json={"refresh_token": rotated["refresh_token"]},
+        headers={"Authorization": f"Bearer {rotated['access_token']}"},
+    )
+
+    retry = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": original["refresh_token"]},
+    )
+
+    assert retry.status_code == 401
+
+
 def test_refresh_falls_back_to_cookie(client: TestClient) -> None:
     original = register(client)
 

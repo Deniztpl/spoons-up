@@ -107,6 +107,8 @@ class AuthService:
                 user_id=stored_token.user_id,
                 revoked_at=now,
             )
+            # Otherwise a token rotated moments ago could still get a new pair.
+            self.refresh_token_repository.end_rotation_grace(user_id=stored_token.user_id)
             # committed before raising: the revocation must survive the error
             self.session.commit()
             raise InvalidTokenError
@@ -134,6 +136,12 @@ class AuthService:
             )
             if stored_token is not None and stored_token.revoked_at is None:
                 stored_token.revoked_at = datetime.now(UTC)
+            if stored_token is not None:
+                # The token this one replaced must not reopen the session.
+                self.refresh_token_repository.end_rotation_grace(
+                    user_id=user_id,
+                    replaced_by_id=stored_token.id,
+                )
 
     @staticmethod
     def _is_retry_after_lost_response(stored_token: RefreshToken, now: datetime) -> bool:
