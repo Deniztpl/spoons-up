@@ -24,6 +24,12 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(Text, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set only by rotation, so a revoked token can tell a lost refresh response
+    # from a logout or a replay.
+    replaced_by_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("refresh_tokens.id", ondelete="SET NULL"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

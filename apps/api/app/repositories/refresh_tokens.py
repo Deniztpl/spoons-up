@@ -58,3 +58,12 @@ class RefreshTokenRepository:
             )
             .values(revoked_at=revoked_at)
         )
+
+    def end_rotation_grace(self, *, user_id: int, replaced_by_id: int | None = None) -> None:
+        statement = update(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.replaced_by_id.is_not(None),
+        )
+        if replaced_by_id is not None:
+            statement = statement.where(RefreshToken.replaced_by_id == replaced_by_id)
+        self.session.execute(statement.values(replaced_by_id=None))
