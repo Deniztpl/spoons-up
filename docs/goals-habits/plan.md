@@ -393,6 +393,16 @@ Log goal work already done in a few taps, without putting it on the calendar fir
 - Web: a `Log` action in the Today header after `+ Goal` and `+ Journal` opens a small form with the `Area - Goal` and the shared duration control, one hour to start; logging refreshes Today and the week panel, where the work shows checked
 - **Done when:** logging an hour of a goal from the phone shows it checked on Today and adds the hour to that goal on the week panel and on Week
 
+## Slice 7 follow-up — API on Vercel
+
+Render's free server sleeps when idle, a cron-job.org health call kept it awake, and a cold start could outlast the web rewrite's wait. Move the API to its own Vercel project on the free Hobby plan; the web project, Supabase and the hourly cron-job.org call stay.
+
+- `apps/api/vercel.json`: region `fra1`, the FastAPI entrypoint `app/main.py`, and tests, migrations and local-only files left out of the function bundle
+- A small per-instance connection pool for the Session pooler
+- A manual `Migrate production database` GitHub Action replaces migrating on container start
+- Rollout: create the Vercel project for `apps/api` and copy Render's environment; run the Action; check `/health` on the new URL; point the web rewrite at it; move the hourly cron-job.org job there and delete the health job; delete the Render service once the phone works
+- **Done when:** the phone logs in through the web URL with Render deleted, a checked task survives a reload, and cron-job.org's hourly call returns 204 from the Vercel API
+
 ## Slice 9 — Routines — DONE
 
 Daily checklists in Morning, Noon and Evening slots on their own page, standalone from areas, habits, goals, tasks, Journal and Today. The routine day turns at a configurable time, 02:00 by default, and every check is kept for the page's percentages. Notifications move to Slice 10.
