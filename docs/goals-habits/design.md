@@ -8,7 +8,7 @@ Personal task and habit tracking app. Areas group what you're trying to be consi
 
 **Auth** — email and password, JWT access tokens valid 15 minutes. Identity comes from the token; authenticated requests touch the user row only to refresh `last_seen_at` and, after a dormant period, restore the generated task window. `user_id` never appears in a URL; sub-resources carry their own id but queries still filter on `user_id`, so someone else's row is a 404.
 
-**Refresh tokens** — random string valid 30 days, only its sha256 hash stored. The presented token is revoked and a new one issued on every refresh. A revoked token presented again revokes every live row for that user. The client serialises refreshes behind a single in-flight promise; the server reads the row `FOR UPDATE`. Only a refresh the server answers with a 4xx signs the web client out. A network failure, a timeout or a 5xx is retried a few times, because it says nothing about the cookie; if the API stays unreachable, startup shows a retry screen instead of the login form and an active session keeps its state.
+**Refresh tokens** — random string valid 30 days, only its sha256 hash stored. The presented token is revoked and a new one issued on every refresh. A revoked token presented again revokes every live row for that user, with one exception: a token revoked by rotation and presented again within 2 minutes (`REFRESH_REUSE_GRACE_SECONDS`) gets a new pair instead. That is the client retrying a refresh whose response it never received — a dropped connection or a proxy timeout after the server had already rotated — and treating it as a replay signed the user out after every such network error. Rotation records the replacement in `replaced_by_id`; a token revoked by logout or by replay detection has none, so it never gets the grace. The client serialises refreshes behind a single in-flight promise; the server reads the row `FOR UPDATE`. Only a refresh the server answers with a 4xx signs the web client out. A network failure, a timeout or a 5xx is retried a few times, because it says nothing about the cookie; if the API stays unreachable, startup shows a retry screen instead of the login form and an active session keeps its state.
 
 **Session ending** — logout revokes that row, a password change revokes all of them. Login inserts a row without touching existing ones, so several devices stay signed in. Refresh tokens live in SecureStore on mobile and an httpOnly cookie on web; the access token is held in memory.
 
@@ -348,6 +348,7 @@ erDiagram
 | token_hash | text | unique, sha256 of the token |
 | expires_at | timestamptz | issued_at + 30 days |
 | revoked_at | timestamptz | nullable |
+| replaced_by_id | bigint | nullable, FK -> refresh_tokens, ON DELETE SET NULL; set only by rotation |
 | created_at | timestamptz | |
 
 ```sql

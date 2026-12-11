@@ -20,6 +20,7 @@ from app.core.security import (
     verify_password,
     verify_password_for_missing_user,
 )
+from app.models import RefreshToken
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.users import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
@@ -62,7 +63,7 @@ class AuthService:
                     password_hash=password_hash,
                     timezone=payload.timezone,
                 )
-                tokens = self._issue_token_pair(user.id)
+                tokens, _ = self._issue_token_pair(user.id)
         except IntegrityError as exc:
             raise EmailTakenError from exc
 
@@ -80,7 +81,7 @@ class AuthService:
             if not verify_password(payload.password, user.password_hash):
                 raise InvalidCredentialsError
 
-            tokens = self._issue_token_pair(user.id)
+            tokens, _ = self._issue_token_pair(user.id)
 
         self.login_attempt_limiter.clear(normalized_email)
         return tokens
@@ -97,6 +98,11 @@ class AuthService:
             raise InvalidTokenError
 
         if stored_token.revoked_at is not None:
+            if self._is_retry_after_lost_response(stored_token, now):
+                tokens, _ = self._issue_token_pair(stored_token.user_id, now=now)
+                self.session.commit()
+                return tokens
+
             self.refresh_token_repository.revoke_all_active(
                 user_id=stored_token.user_id,
                 revoked_at=now,
@@ -112,7 +118,8 @@ class AuthService:
             raise InvalidTokenError
 
         stored_token.revoked_at = now
-        tokens = self._issue_token_pair(stored_token.user_id, now=now)
+        tokens, replacement = self._issue_token_pair(stored_token.user_id, now=now)
+        stored_token.replaced_by_id = replacement.id
         self.session.commit()
         return tokens
 
@@ -128,10 +135,27 @@ class AuthService:
             if stored_token is not None and stored_token.revoked_at is None:
                 stored_token.revoked_at = datetime.now(UTC)
 
-    def _issue_token_pair(self, user_id: int, *, now: datetime | None = None) -> TokenPair:
+    @staticmethod
+    def _is_retry_after_lost_response(stored_token: RefreshToken, now: datetime) -> bool:
+        # A rotation the client never heard back from (a dropped connection, a
+        # proxy timeout) leaves it holding the old token. Retrying it shortly
+        # after is not a replay, so it gets a new pair instead of ending every
+        # session. A token revoked by logout or by replay detection has no
+        # replacement and never qualifies.
+        if stored_token.replaced_by_id is None or stored_token.revoked_at is None:
+            return False
+        grace = timedelta(seconds=auth_settings.refresh_reuse_grace_seconds)
+        return now - stored_token.revoked_at <= grace
+
+    def _issue_token_pair(
+        self,
+        user_id: int,
+        *,
+        now: datetime | None = None,
+    ) -> tuple[TokenPair, RefreshToken]:
         issued_at = now or datetime.now(UTC)
         raw_refresh_token = generate_refresh_token()
-        self.refresh_token_repository.create(
+        stored_token = self.refresh_token_repository.create(
             user_id=user_id,
             token_hash=hash_refresh_token(raw_refresh_token),
             expires_at=issued_at + timedelta(days=auth_settings.refresh_token_days),
@@ -142,7 +166,7 @@ class AuthService:
             auth_settings.access_token_minutes,
             now=issued_at,
         )
-        return TokenPair(access_token=access_token, refresh_token=raw_refresh_token)
+        return TokenPair(access_token=access_token, refresh_token=raw_refresh_token), stored_token
 
 
 def _normalize_email(email: str) -> str:

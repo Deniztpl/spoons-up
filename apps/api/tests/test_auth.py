@@ -207,7 +207,7 @@ def test_login_limit_does_not_affect_other_emails(client: TestClient) -> None:
     assert unaffected.status_code == 200
 
 
-def test_refresh_prefers_body_and_replay_revokes_replacement(client: TestClient) -> None:
+def test_refresh_prefers_body_over_cookie(client: TestClient) -> None:
     original = register(client)
     client.cookies.set("refresh_token", "invalid-cookie", path="/api/v1/auth")
 
@@ -215,9 +215,57 @@ def test_refresh_prefers_body_and_replay_revokes_replacement(client: TestClient)
         "/api/v1/auth/refresh",
         json={"refresh_token": original["refresh_token"]},
     )
+
     assert rotated_response.status_code == 200
-    rotated = rotated_response.json()
-    assert rotated["refresh_token"] != original["refresh_token"]
+    assert rotated_response.json()["refresh_token"] != original["refresh_token"]
+
+
+def _backdate_revocation(db_session: Session, raw_token: str, *, seconds: int) -> None:
+    stored = db_session.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(raw_token))
+    )
+    assert stored is not None and stored.revoked_at is not None
+    stored.revoked_at = stored.revoked_at - timedelta(seconds=seconds)
+    db_session.commit()
+
+
+def test_retry_after_a_lost_rotation_response_keeps_the_session(client: TestClient) -> None:
+    # The first rotation reached the server, but the client never got the answer
+    # and retries with the token it still holds.
+    original = register(client)
+    payload = {"refresh_token": original["refresh_token"]}
+
+    lost = client.post("/api/v1/auth/refresh", json=payload)
+    retry = client.post("/api/v1/auth/refresh", json=payload)
+
+    assert lost.status_code == 200
+    assert retry.status_code == 200
+    retried = retry.json()
+    assert retried["refresh_token"] not in (original["refresh_token"], lost.json()["refresh_token"])
+
+    # Neither the retry's token nor the one whose response was lost is revoked.
+    after_retry = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": retried["refresh_token"]},
+    )
+    after_lost = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": lost.json()["refresh_token"]},
+    )
+    assert after_retry.status_code == 200
+    assert after_lost.status_code == 200
+
+
+def test_replay_after_the_grace_revokes_every_session(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    original = register(client)
+    rotated = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": original["refresh_token"]},
+    ).json()
+    _backdate_revocation(db_session, original["refresh_token"], seconds=121)
 
     replay = client.post(
         "/api/v1/auth/refresh",
@@ -232,6 +280,41 @@ def test_refresh_prefers_body_and_replay_revokes_replacement(client: TestClient)
     assert replacement.status_code == 401
     assert replay.json()["code"] == "invalid_token"
     assert replacement.json()["code"] == "invalid_token"
+
+
+def test_logged_out_token_gets_no_grace(client: TestClient) -> None:
+    tokens = register(client)
+    payload = {"refresh_token": tokens["refresh_token"]}
+    client.post(
+        "/api/v1/auth/logout",
+        json=payload,
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+
+    refresh = client.post("/api/v1/auth/refresh", json=payload)
+
+    assert refresh.status_code == 401
+
+
+def test_token_revoked_by_replay_detection_gets_no_grace(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    original = register(client)
+    rotated = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": original["refresh_token"]},
+    ).json()
+    _backdate_revocation(db_session, original["refresh_token"], seconds=121)
+    client.post("/api/v1/auth/refresh", json={"refresh_token": original["refresh_token"]})
+
+    # The replacement was revoked moments ago, but by replay detection, not rotation.
+    retry = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": rotated["refresh_token"]},
+    )
+
+    assert retry.status_code == 401
 
 
 def test_refresh_falls_back_to_cookie(client: TestClient) -> None:
