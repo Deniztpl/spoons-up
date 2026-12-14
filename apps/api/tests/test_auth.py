@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -256,30 +257,117 @@ def test_retry_after_a_lost_rotation_response_keeps_the_session(client: TestClie
     assert after_lost.status_code == 200
 
 
+def _refresh(client: TestClient, raw_token: str) -> httpx.Response:
+    return client.post("/api/v1/auth/refresh", json={"refresh_token": raw_token})
+
+
 def test_replay_after_the_grace_revokes_every_session(
     client: TestClient,
     db_session: Session,
 ) -> None:
     original = register(client)
-    rotated = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": original["refresh_token"]},
-    ).json()
+    rotated = _refresh(client, original["refresh_token"]).json()
+    # The client got the replacement and used it, so the original is no
+    # longer the token it holds.
+    current = _refresh(client, rotated["refresh_token"]).json()
     _backdate_revocation(db_session, original["refresh_token"], seconds=121)
 
-    replay = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": original["refresh_token"]},
-    )
-    replacement = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": rotated["refresh_token"]},
-    )
+    replay = _refresh(client, original["refresh_token"])
+    after_replay = _refresh(client, current["refresh_token"])
 
     assert replay.status_code == 401
-    assert replacement.status_code == 401
+    assert after_replay.status_code == 401
     assert replay.json()["code"] == "invalid_token"
-    assert replacement.json()["code"] == "invalid_token"
+    assert after_replay.json()["code"] == "invalid_token"
+
+
+def test_lost_cookie_keeps_the_session_after_the_grace(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    # The phone never stored the rotated token and comes back minutes later
+    # with the one before it.
+    original = register(client)
+    undelivered = _refresh(client, original["refresh_token"]).json()
+    _backdate_revocation(db_session, original["refresh_token"], seconds=600)
+
+    recovered = _refresh(client, original["refresh_token"])
+
+    assert recovered.status_code == 200
+    new_token = recovered.json()["refresh_token"]
+    assert new_token not in (original["refresh_token"], undelivered["refresh_token"])
+    assert _refresh(client, new_token).status_code == 200
+
+
+def test_lost_cookie_recovers_again_after_a_second_loss(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    original = register(client)
+    _refresh(client, original["refresh_token"])
+    _backdate_revocation(db_session, original["refresh_token"], seconds=600)
+    _refresh(client, original["refresh_token"])
+    _backdate_revocation(db_session, original["refresh_token"], seconds=600)
+
+    again = _refresh(client, original["refresh_token"])
+
+    assert again.status_code == 200
+    assert _refresh(client, again.json()["refresh_token"]).status_code == 200
+
+
+def test_using_the_lost_token_after_recovery_revokes_every_session(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    # Whoever holds the token the client lost is not the client.
+    original = register(client)
+    undelivered = _refresh(client, original["refresh_token"]).json()
+    _backdate_revocation(db_session, original["refresh_token"], seconds=600)
+    recovered = _refresh(client, original["refresh_token"]).json()
+
+    replay = _refresh(client, undelivered["refresh_token"])
+    after_replay = _refresh(client, recovered["refresh_token"])
+
+    assert replay.status_code == 401
+    assert after_replay.status_code == 401
+
+
+def test_two_tabs_recovering_the_same_token_both_keep_the_session(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    original = register(client)
+    _refresh(client, original["refresh_token"])
+    _backdate_revocation(db_session, original["refresh_token"], seconds=600)
+
+    first_tab = _refresh(client, original["refresh_token"])
+    second_tab = _refresh(client, original["refresh_token"])
+
+    assert first_tab.status_code == 200
+    assert second_tab.status_code == 200
+    assert _refresh(client, first_tab.json()["refresh_token"]).status_code == 200
+    assert _refresh(client, second_tab.json()["refresh_token"]).status_code == 200
+
+
+def test_expired_token_gets_no_recovery(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    original = register(client)
+    _refresh(client, original["refresh_token"])
+    stored = db_session.scalar(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == hash_refresh_token(original["refresh_token"])
+        )
+    )
+    assert stored is not None and stored.revoked_at is not None
+    stored.revoked_at = stored.revoked_at - timedelta(days=31)
+    stored.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    db_session.commit()
+
+    response = _refresh(client, original["refresh_token"])
+
+    assert response.status_code == 401
 
 
 def test_logged_out_token_gets_no_grace(client: TestClient) -> None:
@@ -301,18 +389,13 @@ def test_token_revoked_by_replay_detection_gets_no_grace(
     db_session: Session,
 ) -> None:
     original = register(client)
-    rotated = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": original["refresh_token"]},
-    ).json()
+    rotated = _refresh(client, original["refresh_token"]).json()
+    current = _refresh(client, rotated["refresh_token"]).json()
     _backdate_revocation(db_session, original["refresh_token"], seconds=121)
-    client.post("/api/v1/auth/refresh", json={"refresh_token": original["refresh_token"]})
+    _refresh(client, original["refresh_token"])
 
-    # The replacement was revoked moments ago, but by replay detection, not rotation.
-    retry = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": rotated["refresh_token"]},
-    )
+    # The current token was revoked moments ago, but by replay detection, not rotation.
+    retry = _refresh(client, current["refresh_token"])
 
     assert retry.status_code == 401
 
