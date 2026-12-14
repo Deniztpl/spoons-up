@@ -1,0 +1,31 @@
+# Vercel does not run anything before a deployment goes live, so production migrations
+# run from here. Start it from the Actions tab (also works in the GitHub mobile app)
+# after merging a change that adds a migration, before the change is used.
+name: Migrate production database
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      # Supabase Session pooler URL, the same value as the API's DATABASE_URL.
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Settings validation requires one; migrations never use it.
+      CRON_SECRET: migrations-do-not-use-the-cron-secret-value
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen --no-dev
+      - name: Show the current revision
+        run: uv run alembic current
+      - name: Apply migrations
+        run: uv run alembic upgrade head

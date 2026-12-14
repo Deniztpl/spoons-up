@@ -70,7 +70,7 @@ Unauthenticated. It does not open a database session or perform a database query
 
 #### POST /internal/jobs/hourly
 
-Called directly on the Render service by cron-job.org. The request has no body.
+Called directly on the API's Vercel deployment by cron-job.org every hour. The request has no body.
 
 ```http
 X-Cron-Secret: <CRON_SECRET>
