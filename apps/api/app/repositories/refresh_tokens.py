@@ -49,6 +49,22 @@ class RefreshTokenRepository:
         )
         return self.session.scalar(statement)
 
+    def get_by_id_for_user_for_update(
+        self,
+        *,
+        token_id: int,
+        user_id: int,
+    ) -> RefreshToken | None:
+        statement = (
+            select(RefreshToken)
+            .where(
+                RefreshToken.id == token_id,
+                RefreshToken.user_id == user_id,
+            )
+            .with_for_update()
+        )
+        return self.session.scalar(statement)
+
     def revoke_all_active(self, *, user_id: int, revoked_at: datetime) -> None:
         self.session.execute(
             update(RefreshToken)

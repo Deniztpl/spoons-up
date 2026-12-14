@@ -103,6 +103,20 @@ class AuthService:
                 self.session.commit()
                 return tokens
 
+            unused_replacement = self._unused_replacement(stored_token, now)
+            if unused_replacement is not None:
+                # The client lost that token, so nobody should hold it. If a
+                # thief does, their next refresh is a replay.
+                unused_replacement.revoked_at = now
+                # Rotated again now, so a second tab presenting the same token
+                # moments later falls inside the retry grace instead of revoking
+                # this tab's new token.
+                stored_token.revoked_at = now
+                tokens, replacement = self._issue_token_pair(stored_token.user_id, now=now)
+                stored_token.replaced_by_id = replacement.id
+                self.session.commit()
+                return tokens
+
             self.refresh_token_repository.revoke_all_active(
                 user_id=stored_token.user_id,
                 revoked_at=now,
@@ -154,6 +168,25 @@ class AuthService:
             return False
         grace = timedelta(seconds=auth_settings.refresh_reuse_grace_seconds)
         return now - stored_token.revoked_at <= grace
+
+    def _unused_replacement(self, stored_token: RefreshToken, now: datetime) -> RefreshToken | None:
+        # A phone browser can lose the cookie a rotation sent it: the response
+        # lands while the page is being suspended, or the OS kills the browser
+        # before the cookie reaches disk. It comes back minutes later, past the
+        # grace, with the token before. While the replacement has never been
+        # used, nobody has shown they hold it, so this is the client and not a
+        # replay. Once the replacement has been used, presenting this one is.
+        if stored_token.replaced_by_id is None or stored_token.expires_at <= now:
+            return None
+        replacement = self.refresh_token_repository.get_by_id_for_user_for_update(
+            token_id=stored_token.replaced_by_id,
+            user_id=stored_token.user_id,
+        )
+        if replacement is None or replacement.revoked_at is not None:
+            return None
+        if replacement.expires_at <= now:
+            return None
+        return replacement
 
     def _issue_token_pair(
         self,

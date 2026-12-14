@@ -145,7 +145,7 @@ Omitted on web, where the token travels as a cookie.
 |---|---|
 | 401 `invalid_token` | unknown, revoked or expired — the client goes back to login |
 
-A revoked token presented again revokes every live token for that user. Same response, so an attacker learns nothing.
+A revoked token presented again revokes every live token for that user. Same response, so an attacker learns nothing. The exception is a client that never kept the token it was last given: a token rotated less than 2 minutes ago, or one whose replacement has never been used, gets **200** with a new pair instead.
 
 #### POST /auth/logout
 
