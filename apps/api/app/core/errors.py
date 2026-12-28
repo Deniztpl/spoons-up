@@ -55,6 +55,18 @@ class AlreadyCheckedError(AppError):
     default_message = "Habit is already checked for this period"
 
 
+class NotificationsOffError(AppError):
+    status_code = 409
+    code = "notifications_off"
+    default_message = "Notifications are turned off"
+
+
+class NotificationsUnavailableError(AppError):
+    status_code = 503
+    code = "notifications_unavailable"
+    default_message = "The notification service did not take the message. Try again later"
+
+
 class InvalidCredentialsError(AppError):
     status_code = 401
     code = "invalid_credentials"

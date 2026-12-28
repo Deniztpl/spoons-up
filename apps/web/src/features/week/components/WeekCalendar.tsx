@@ -8,23 +8,28 @@ import {
 } from "react";
 
 import { CheckIcon } from "../../../components/ui/CheckIcon";
+import { MealIcon } from "../../../components/ui/MealIcon";
+import { minutesToTime, timeToMinutes } from "../../../lib/calendarTime";
 import { describeDuration, formatDuration } from "../../../lib/duration";
 import type { Area } from "../../areas/api/areasApi";
 import { areaColorClass } from "../../areas/areaColor";
 import type { NewTaskDefaults } from "../../tasks/hooks/useTaskForm";
-import type { WeekResponse, WeekTask } from "../api/weekApi";
-import { minutesToTime, timeToMinutes } from "../calendarTime";
+import type { WeekBlock, WeekMeal, WeekResponse, WeekTask } from "../api/weekApi";
 import {
   ADDED_GOAL_MINUTES,
   type CalendarColumn,
   type CalendarInteraction,
   type CalendarPointer,
 } from "../hooks/useCalendarInteraction";
+import { mealKey } from "../hooks/useWeek";
 
 export const HOUR_HEIGHT = 64;
 const DAY_HEIGHT = 24 * HOUR_HEIGHT;
 // Short enough to fit a one-line title, tall enough to click.
 const MIN_BLOCK_HEIGHT = 18;
+// The time that height takes up on the calendar, to the quarter hour.
+const MIN_BLOCK_MINUTES = 15;
+const BLOCK_TITLE_HEIGHT = 18;
 // Blocks at least this tall show a time row above the title.
 const TALL_BLOCK_HEIGHT = 40;
 // Blocks of 90 minutes or more also name their area under the title.
@@ -60,6 +65,9 @@ type WeekCalendarProps = {
   onToggle: (task: WeekTask) => void;
   onPaste: (task: WeekTask, spot: { date: string; startTime: string | null }) => void;
   onRequestDelete: (task: WeekTask) => void;
+  onEditBlock: (blockId: string) => void;
+  pendingMealKeys: Set<string>;
+  onToggleMeal: (meal: WeekMeal, date: string) => void;
 };
 
 // Where Ctrl or Cmd+V puts a copy: a quarter hour on a day, or the day's untimed row.
@@ -95,8 +103,12 @@ export function WeekCalendar({
   onToggle,
   onPaste,
   onRequestDelete,
+  onEditBlock,
+  pendingMealKeys,
+  onToggleMeal,
 }: WeekCalendarProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pasteSpot, setPasteSpot] = useState<PasteSpot | null>(null);
   const copiedRef = useRef<WeekTask | null>(null);
@@ -107,13 +119,11 @@ export function WeekCalendar({
   const { interaction, pressTask, pressSlot, moveOver, isClickIgnored } = pointer;
   const defaultSelectedDate =
     week.days.find((day) => day.date === todayDate)?.date ?? week.days[0]?.date ?? todayDate;
-  // A day picked in one week does not carry over to the other week.
-  const [selection, setSelection] = useState({
-    periodStart: week.period_start,
-    date: defaultSelectedDate,
-  });
+  // Null until a day is picked: the list then follows today. A day picked in one week does not
+  // carry over to the other week.
+  const [selection, setSelection] = useState<{ periodStart: string; date: string } | null>(null);
   const selectedDate =
-    selection.periodStart === week.period_start ? selection.date : defaultSelectedDate;
+    selection?.periodStart === week.period_start ? selection.date : defaultSelectedDate;
 
   // Open with the current time a quarter of the way down, once the grid has a size; on a
   // narrow screen that happens when it is widened. Switching weeks keeps the scroll.
@@ -126,6 +136,18 @@ export function WeekCalendar({
       observer.disconnect();
     });
     observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // The day header grows with the untimed tasks; block titles stick right below it.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const header = headerRef.current;
+    if (!scroller || !header || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      scroller.style.setProperty("--week-header-height", `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
     return () => observer.disconnect();
   }, []);
 
@@ -199,7 +221,7 @@ export function WeekCalendar({
         className={`hidden min-h-0 min-w-0 flex-1 select-none overflow-y-auto pb-6 md:block ${interactionCursor(interaction)}`}
       >
         <div className="min-w-[700px]">
-          <div className="sticky top-0 z-[6] border-b border-ink/12 bg-canvas">
+          <div ref={headerRef} className="sticky top-0 z-[6] border-b border-ink/12 bg-canvas">
             <div className={`${calendarColumns} pb-2.5 pt-0.5`}>
               <div />
               {week.days.map((day) => {
@@ -261,10 +283,21 @@ export function WeekCalendar({
                 isToday={day.date === todayDate}
                 isPast={day.date < todayDate}
                 tasks={day.tasks.filter((task) => task.start_time !== null)}
+                blocks={day.blocks}
+                meals={day.meals}
+                // A meal is checked once its day has come.
+                canCheckMeals={day.date <= todayDate}
+                pendingMealKeys={pendingMealKeys}
+                onToggleMeal={onToggleMeal}
                 areaByGoalId={areaByGoalId}
                 pendingTaskIds={pendingTaskIds}
                 taskInteraction={taskInteraction}
                 onCreate={onCreate}
+                // Delete and Enter then no longer reach a task selected before.
+                onEditBlock={(blockId) => {
+                  setSelectedId(null);
+                  onEditBlock(blockId);
+                }}
                 onToggle={onToggle}
                 onPressSlot={pressSlot}
                 onPointerMove={moveOver}
@@ -322,6 +355,48 @@ export function WeekCalendar({
                 </span>
               ) : null}
             </div>
+
+            {selectedDay.blocks.length > 0 ? (
+              <ul
+                aria-label={`Blocks for ${selectedDay.date}`}
+                className="mt-2.5 flex flex-wrap gap-1.5"
+              >
+                {selectedDay.blocks.map((block) => (
+                  <li key={blockPartKey(block)} className="min-w-0">
+                    <button
+                      type="button"
+                      aria-label={blockSummary(block)}
+                      className="flex min-h-9 max-w-full items-center gap-1.5 rounded-[9px] bg-ink/5 px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      onClick={() => onEditBlock(block.block_id)}
+                    >
+                      <span className="truncate font-medium">{block.title}</span>
+                      <span className="shrink-0 tabular-nums">{blockRange(block)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {selectedDay.meals.length > 0 ? (
+              <ul
+                aria-label={`Meals for ${selectedDay.date}`}
+                className="mt-1.5 flex flex-wrap gap-1.5"
+              >
+                {selectedDay.meals.map((meal) => (
+                  <li key={meal.meal_id} className="min-w-0">
+                    <MealCheck
+                      meal={meal}
+                      isDisabled={
+                        selectedDay.date > todayDate ||
+                        pendingMealKeys.has(mealKey(meal, selectedDay.date))
+                      }
+                      className="min-h-9 rounded-[9px] px-2.5"
+                      onToggle={() => onToggleMeal(meal, selectedDay.date)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             <div className="mt-3.5 flex flex-col gap-1.5">
               {selectedDay.tasks.length > 0 ? (
@@ -466,11 +541,17 @@ function DayTimeline({
   isToday,
   isPast,
   tasks,
+  blocks,
+  meals,
+  canCheckMeals,
+  pendingMealKeys,
   areaByGoalId,
   pendingTaskIds,
   taskInteraction,
   onCreate,
   onToggle,
+  onEditBlock,
+  onToggleMeal,
   onPressSlot,
   onPointerMove,
 }: {
@@ -478,11 +559,17 @@ function DayTimeline({
   isToday: boolean;
   isPast: boolean;
   tasks: WeekTask[];
+  blocks: WeekBlock[];
+  meals: WeekMeal[];
+  canCheckMeals: boolean;
+  pendingMealKeys: Set<string>;
   areaByGoalId: ReadonlyMap<string, Area>;
   pendingTaskIds: Set<string>;
   taskInteraction: TaskInteraction;
   onCreate: WeekCalendarProps["onCreate"];
   onToggle: (task: WeekTask) => void;
+  onEditBlock: (blockId: string) => void;
+  onToggleMeal: (meal: WeekMeal, date: string) => void;
   onPressSlot: (event: PointerEvent<HTMLElement>, date: string) => void;
   onPointerMove: (event: PointerEvent<HTMLElement>, column: CalendarColumn) => void;
 }) {
@@ -493,7 +580,8 @@ function DayTimeline({
       ? { ...task, duration_minutes: interaction.durationMinutes }
       : task,
   );
-  const laidOutTasks = layoutTimedTasks(shownTasks);
+  // Tasks and meals share the columns, so neither covers the other.
+  const laidOut = layoutTimed([...shownTasks, ...meals]);
   const moving = interaction?.kind === "move" ? interaction : null;
   const moveTarget =
     moving?.target?.date === date && moving.target.startMinutes !== null ? moving.target : null;
@@ -551,6 +639,14 @@ function DayTimeline({
           onDoubleClick={handleDoubleClick}
         />
       ) : null}
+      {blocks.map((block, index) => (
+        <BlockPart
+          key={blockPartKey(block)}
+          block={block}
+          earlierBlocks={blocks.slice(0, index)}
+          onEdit={onEditBlock}
+        />
+      ))}
       {pasteMinutes !== null ? (
         <PasteMarker
           className="inset-x-[2px]"
@@ -558,18 +654,29 @@ function DayTimeline({
         />
       ) : null}
       {isToday ? <NowLine /> : null}
-      {laidOutTasks.map(({ task, column, columns }) => (
-        <TaskBlock
-          key={task.id}
-          task={task}
-          area={taskArea(task, areaByGoalId)}
-          placement={blockPlacement(task, column, columns)}
-          isPast={isPast}
-          isPending={pendingTaskIds.has(task.id)}
-          taskInteraction={taskInteraction}
-          onToggle={onToggle}
-        />
-      ))}
+      {laidOut.map(({ item, column, columns }) =>
+        "meal_id" in item ? (
+          <MealCheck
+            key={`meal-${item.meal_id}`}
+            meal={item}
+            isDisabled={!canCheckMeals || pendingMealKeys.has(mealKey(item, date))}
+            className="absolute z-[2] items-start rounded-[7px] px-1.5 py-px"
+            style={blockPlacement(item, column, columns)}
+            onToggle={() => onToggleMeal(item, date)}
+          />
+        ) : (
+          <TaskBlock
+            key={item.id}
+            task={item}
+            area={taskArea(item, areaByGoalId)}
+            placement={blockPlacement(item, column, columns)}
+            isPast={isPast}
+            isPending={pendingTaskIds.has(item.id)}
+            taskInteraction={taskInteraction}
+            onToggle={onToggle}
+          />
+        ),
+      )}
       {moving && moveTarget?.startMinutes != null ? (
         <PlacementGhost
           startMinutes={moveTarget.startMinutes}
@@ -595,6 +702,109 @@ function DayTimeline({
         />
       ) : null}
     </div>
+  );
+}
+
+// Fixed time such as sleep: faint, behind the tasks and with nothing to check. It lets the
+// pointer through, so the slots under it still take clicks and drags; only its title opens it.
+// The title stays in view below the day header while the block is scrolled past, one row lower
+// for each earlier block that still runs, so overlapping blocks keep readable titles.
+function BlockPart({
+  block,
+  earlierBlocks,
+  onEdit,
+}: {
+  block: WeekBlock;
+  earlierBlocks: WeekBlock[];
+  onEdit: (blockId: string) => void;
+}) {
+  const start = timeToMinutes(block.start_time);
+  const runningBlocks = earlierBlocks.filter(
+    (other) => timeToMinutes(other.start_time) + other.duration_minutes > start,
+  );
+  const blocksStartingHere = runningBlocks.filter(
+    (other) =>
+      ((start - timeToMinutes(other.start_time)) / 60) * HOUR_HEIGHT < BLOCK_TITLE_HEIGHT,
+  );
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-[2px] overflow-clip rounded-[7px] bg-ink/5"
+      style={{
+        top: (start / 60) * HOUR_HEIGHT,
+        height: Math.max(MIN_BLOCK_HEIGHT, (block.duration_minutes / 60) * HOUR_HEIGHT - 2),
+        paddingTop: blocksStartingHere.length * BLOCK_TITLE_HEIGHT,
+      }}
+    >
+      <button
+        type="button"
+        title={`${block.title} · ${blockRange(block)}`}
+        aria-label={blockSummary(block)}
+        className="pointer-events-auto sticky block max-w-full truncate rounded-[6px] px-1.5 text-[11px] leading-[18px] text-ink-soft hover:text-ink hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        style={{
+          top: `calc(var(--week-header-height, 70px) + ${4 + runningBlocks.length * BLOCK_TITLE_HEIGHT}px)`,
+        }}
+        onClick={() => onEdit(block.block_id)}
+      >
+        {block.title}
+      </button>
+    </div>
+  );
+}
+
+// A meal: checked with a tap anywhere on it, and set up on the Nutrition page rather than here.
+// Its round box and its icon tell it from a task; the icon gives way in a narrow column.
+function MealCheck({
+  meal,
+  isDisabled,
+  className,
+  style,
+  onToggle,
+}: {
+  meal: WeekMeal;
+  isDisabled: boolean;
+  className: string;
+  style?: CSSProperties;
+  onToggle: () => void;
+}) {
+  return (
+    <label
+      title={`${meal.title} · ${meal.start_time}`}
+      style={style}
+      className={`flex min-w-0 max-w-full gap-1.5 overflow-hidden border border-ink/16 bg-well text-[12px] ${
+        isDisabled ? "cursor-default" : "cursor-pointer"
+      } ${style ? "@container" : "relative items-center"} ${className}`}
+    >
+      <input
+        type="checkbox"
+        checked={meal.eaten}
+        disabled={isDisabled}
+        aria-label={`${meal.title}, ${meal.start_time}`}
+        className="peer sr-only"
+        onChange={onToggle}
+      />
+      <span
+        aria-hidden="true"
+        className={`grid size-[13px] shrink-0 place-items-center rounded-full border-[1.5px] border-muted text-white peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-accent peer-disabled:opacity-40 ${
+          style ? "mt-px" : ""
+        }`}
+      >
+        {meal.eaten ? <CheckIcon className="size-[7px]" /> : null}
+      </span>
+      <span
+        className={`min-w-0 truncate font-medium leading-[1.25] ${
+          meal.eaten ? "text-ink-soft line-through" : "text-ink"
+        }`}
+      >
+        {meal.title}
+      </span>
+      {style ? null : (
+        <span className="shrink-0 text-ink-soft tabular-nums">{meal.start_time}</span>
+      )}
+      <MealIcon
+        className={`size-3.5 shrink-0 text-ink-soft ${style ? "ml-auto hidden @min-[80px]:block" : ""}`}
+      />
+    </label>
   );
 }
 
@@ -692,11 +902,12 @@ function TaskBlock({
   const showsParent =
     parentLine !== null && isTall && placement.height >= PARENT_LABEL_BLOCK_HEIGHT;
   const titleClassName = `min-w-0 text-[12px] font-medium leading-[1.25] text-ink ${isDone ? "line-through" : ""}`;
+  // In a narrow column, such as beside a meal, the title needs the badge's room.
   const badge =
     task.duration_minutes !== null || task.rule_id !== null ? (
       <span
         aria-hidden="true"
-        className={`ml-auto flex h-[15px] shrink-0 items-center gap-[3px] rounded-[5px] px-1 text-[9.5px] font-semibold text-white tabular-nums ${
+        className={`ml-auto hidden h-[15px] shrink-0 items-center gap-[3px] rounded-[5px] px-1 text-[9.5px] font-semibold text-white tabular-nums @min-[80px]:flex ${
           task.goal_id ? "bg-area-strong" : "bg-ink-soft"
         }`}
       >
@@ -716,18 +927,12 @@ function TaskBlock({
       title={parentLine ? `${task.title} · ${parentLine}` : task.title}
       className={`${
         placement ? "absolute z-[2] hover:z-[3]" : "relative h-[22px] shrink-0"
-      } overflow-hidden rounded-[7px] border shadow-[0_1px_2px_rgb(28_43_33/0.06)] transition-shadow hover:shadow-[0_4px_12px_rgb(28_43_33/0.14)] ${
+      } @container overflow-hidden rounded-[7px] border shadow-[0_1px_2px_rgb(28_43_33/0.06)] transition-shadow hover:shadow-[0_4px_12px_rgb(28_43_33/0.14)] ${
         task.goal_id
           ? "border-area/38 bg-[color-mix(in_oklch,var(--area)_9%,var(--color-card))]"
           : "border-ink/16 bg-card"
       } ${areaColorClass(area)} ${
-        isMoving
-          ? "pointer-events-none opacity-40"
-          : isPending
-            ? "cursor-wait opacity-60"
-            : isDone
-              ? "opacity-50"
-              : ""
+        isMoving ? "pointer-events-none opacity-40" : isPending ? "cursor-wait" : ""
       } ${isResizing ? "z-[5] ring-2 ring-accent/50" : ""} ${
         isSelected ? "z-[3] ring-2 ring-accent ring-offset-1 ring-offset-canvas" : ""
       } ${isMovable ? "touch-none" : ""}`}
@@ -750,10 +955,11 @@ function TaskBlock({
         }}
         onDoubleClick={() => onEdit(task)}
       />
+      {/* Only the content fades: the card stays opaque, so a block's title never shows through. */}
       <div
         className={`pointer-events-none relative flex h-full min-w-0 gap-x-[5px] gap-y-px px-1.5 ${
           isTall ? "flex-col py-1" : "items-center py-px"
-        }`}
+        } ${isMoving ? "" : isPending ? "opacity-60" : isDone ? "opacity-50" : ""}`}
       >
         {isTall && placement ? (
           <>
@@ -948,9 +1154,9 @@ function rangeLabel(startMinutes: number, durationMinutes: number | null) {
   return `${minutesToTime(startMinutes)}–${minutesToTime(startMinutes + durationMinutes)} · ${formatDuration(durationMinutes)}`;
 }
 
-function blockPlacement(task: WeekTask, column: number, columns: number): BlockPlacement {
-  const top = (timeToMinutes(task.start_time ?? "00:00") / 60) * HOUR_HEIGHT;
-  const length = ((task.duration_minutes ?? 30) / 60) * HOUR_HEIGHT;
+function blockPlacement(item: Timed, column: number, columns: number): BlockPlacement {
+  const top = (timeToMinutes(item.start_time ?? "00:00") / 60) * HOUR_HEIGHT;
+  const length = ((item.duration_minutes ?? 30) / 60) * HOUR_HEIGHT;
   return {
     top,
     height: Math.max(MIN_BLOCK_HEIGHT, Math.min(length, DAY_HEIGHT - top) - 2),
@@ -988,6 +1194,20 @@ function taskSummary(task: WeekTask, area: Area | undefined) {
   return details.join(", ");
 }
 
+// A day shows at most the end of a block from the day before, at midnight, and its own start.
+// Without the time itself in the key, a block keeps its place and the focus when it moves.
+function blockPartKey(block: WeekBlock) {
+  return `${block.block_id}-${block.start_time === "00:00" ? "midnight" : "start"}`;
+}
+
+function blockRange(block: WeekBlock) {
+  return `${block.start_time}–${minutesToTime(timeToMinutes(block.start_time) + block.duration_minutes)}`;
+}
+
+function blockSummary(block: WeekBlock) {
+  return `${block.title}, block, ${blockRange(block).replace("–", " to ")}`;
+}
+
 function clampStart(minutes: number) {
   return Math.max(0, Math.min(LAST_START_MINUTES, minutes));
 }
@@ -997,34 +1217,38 @@ function currentMinutes() {
   return now.getHours() * 60 + now.getMinutes();
 }
 
-function layoutTimedTasks(tasks: WeekTask[]) {
-  const sorted = [...tasks].sort(
+type Timed = Pick<WeekTask, "start_time" | "duration_minutes">;
+
+// Puts what overlaps side by side. Something shorter than its card counts as long as the card,
+// so what starts right after it does not cover it.
+function layoutTimed<T extends Timed>(items: T[]) {
+  const sorted = [...items].sort(
     (left, right) =>
       timeToMinutes(left.start_time ?? "00:00") -
       timeToMinutes(right.start_time ?? "00:00"),
   );
-  const result: Array<{ task: WeekTask; column: number; columns: number }> = [];
+  const result: Array<{ item: T; column: number; columns: number }> = [];
   let active: Array<{ end: number; column: number }> = [];
-  let group: Array<{ task: WeekTask; column: number }> = [];
+  let group: Array<{ item: T; column: number }> = [];
   let groupColumns = 1;
 
   const finishGroup = () => {
-    result.push(...group.map((item) => ({ ...item, columns: groupColumns })));
+    result.push(...group.map((placed) => ({ ...placed, columns: groupColumns })));
     group = [];
     groupColumns = 1;
   };
 
-  for (const task of sorted) {
-    const start = timeToMinutes(task.start_time ?? "00:00");
-    active = active.filter((item) => item.end > start);
+  for (const item of sorted) {
+    const start = timeToMinutes(item.start_time ?? "00:00");
+    active = active.filter((other) => other.end > start);
     if (active.length === 0 && group.length > 0) finishGroup();
 
-    const usedColumns = new Set(active.map((item) => item.column));
+    const usedColumns = new Set(active.map((other) => other.column));
     let column = 0;
     while (usedColumns.has(column)) column += 1;
-    const end = start + (task.duration_minutes ?? 30);
+    const end = start + Math.max(item.duration_minutes ?? 30, MIN_BLOCK_MINUTES);
     active.push({ end, column });
-    group.push({ task, column });
+    group.push({ item, column });
     groupColumns = Math.max(groupColumns, active.length, column + 1);
   }
   if (group.length > 0) finishGroup();

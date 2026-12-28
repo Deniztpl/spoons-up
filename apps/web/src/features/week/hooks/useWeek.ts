@@ -1,5 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { addDays, endTime } from "../../../lib/calendarTime";
+import { useOnReturn } from "../../../lib/useOnReturn";
+import { checkMeal, uncheckMeal } from "../../nutrition/api/mealsApi";
+import { mealErrorMessage } from "../../nutrition/mealError";
 import {
   changeRepeat,
   checkTask,
@@ -8,9 +12,7 @@ import {
   uncheckTask,
   updateTask,
 } from "../../tasks/api/tasksApi";
-import { endTime } from "../calendarTime";
-import { getToday } from "../../today/api/todayApi";
-import { getWeek, type WeekResponse, type WeekTask } from "../api/weekApi";
+import { getWeek, type WeekMeal, type WeekResponse, type WeekTask } from "../api/weekApi";
 
 // Week reaches the current week and the two after it, as far as rules generate tasks.
 export const LAST_WEEK_OFFSET = 2;
@@ -34,87 +36,94 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
-function addDays(dateValue: string, amount: number) {
-  const year = Number(dateValue.slice(0, 4));
-  const month = Number(dateValue.slice(5, 7));
-  const day = Number(dateValue.slice(8, 10));
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + amount);
-  return date.toISOString().slice(0, 10);
-}
-
 export function useWeek() {
   const [week, setWeek] = useState<WeekResponse | null>(null);
-  const [todayDate, setTodayDate] = useState<string | null>(null);
+  const todayDate = week?.today ?? null;
   // Weeks after the current one: 0 is this week, LAST_WEEK_OFFSET the last one shown.
-  const [weekOffset, setWeekOffset] = useState(0);
+  const weekOffset = week ? weeksAhead(week) : 0;
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingTaskIds, setPendingTaskIds] = useState<Set<string>>(new Set());
+  const [pendingMealKeys, setPendingMealKeys] = useState<Set<string>>(new Set());
   const requestIdRef = useRef(0);
+  // A date in the week on screen and in the one last asked for, so a reload does not undo a
+  // change of week under way. Null is the current week, and undefined none yet.
+  const shownStartRef = useRef<string | null>(undefined);
+  const requestedStartRef = useRef<string | null>(null);
+  // Tasks shown ahead of the server, moved or (null) being deleted. A read does not undo them.
+  const aheadRef = useRef(new Map<string, WeekTask | null>());
+
+  function showWeek(read: WeekResponse) {
+    // The week may have turned since it was asked for, so its own dates say which one it is.
+    const start = weeksAhead(read) === 0 ? null : read.period_start;
+    shownStartRef.current = start;
+    requestedStartRef.current = start;
+    setWeek(
+      [...aheadRef.current].reduce(
+        (shown, [id, task]) => (task ? withTask(shown, task) : withoutTask(shown, id)),
+        read,
+      ),
+    );
+    setLoadError(null);
+  }
+
+  // Reads the week that holds a date, or the current one. Nobody asked for a quiet read, so its
+  // failure is not worth a message while that week is on screen.
+  async function loadWeek(start: string | null, { isQuiet = false } = {}) {
+    const requestId = ++requestIdRef.current;
+    requestedStartRef.current = start;
+    const fail = (message: string) => {
+      const isOnScreen = shownStartRef.current === start;
+      // A week that did not open is not the one to read again.
+      requestedStartRef.current = shownStartRef.current ?? null;
+      if (!isQuiet || !isOnScreen) setLoadError(message);
+    };
+    try {
+      const { data, error } = await getWeek(start ?? undefined);
+      if (requestId !== requestIdRef.current) return;
+
+      if (error || !data) {
+        fail(errorMessage(error, "Week could not be loaded."));
+      } else {
+        showWeek(data);
+      }
+    } catch {
+      if (requestId === requestIdRef.current) {
+        fail("We couldn't reach Spoons Up. Please try again.");
+      }
+    } finally {
+      if (requestId === requestIdRef.current) setIsLoading(false);
+    }
+  }
+
+  const loadFirstWeek = useEffectEvent(() => loadWeek(null));
 
   useEffect(() => {
-    const requestId = ++requestIdRef.current;
-
-    void (async () => {
-      try {
-        const [weekResult, todayResult] = await Promise.all([getWeek(), getToday()]);
-        if (requestId !== requestIdRef.current) return;
-
-        if (weekResult.error || !weekResult.data) {
-          setLoadError(errorMessage(weekResult.error, "Week could not be loaded."));
-        } else if (todayResult.error || !todayResult.data) {
-          setLoadError(errorMessage(todayResult.error, "Today could not be loaded."));
-        } else {
-          setWeek(weekResult.data);
-          setTodayDate(todayResult.data.date);
-          setLoadError(null);
-        }
-      } catch {
-        if (requestId === requestIdRef.current) {
-          setLoadError("We couldn't reach Spoons Up. Please try again.");
-        }
-      } finally {
-        if (requestId === requestIdRef.current) setIsLoading(false);
-      }
-    })();
-
+    void loadFirstWeek();
     return () => {
       requestIdRef.current += 1;
     };
   }, []);
 
-  async function loadWeek(offset: number, showLoading = true) {
-    if (!todayDate || offset < 0 || offset > LAST_WEEK_OFFSET) return;
-
-    const requestId = ++requestIdRef.current;
-    if (showLoading) setIsLoading(true);
-    try {
-      const { data, error } = await getWeek(
-        offset === 0 ? undefined : addDays(todayDate, 7 * offset),
-      );
-      if (requestId !== requestIdRef.current) return;
-
-      if (error || !data) {
-        setLoadError(errorMessage(error, "Week could not be loaded."));
-      } else {
-        setWeek(data);
-        setWeekOffset(offset);
-        setLoadError(null);
-      }
-    } catch {
-      if (requestId === requestIdRef.current) {
-        setLoadError("We couldn't reach Spoons Up. Please try again.");
-      }
-    } finally {
-      if (showLoading && requestId === requestIdRef.current) setIsLoading(false);
-    }
+  function openWeek(offset: number) {
+    if (!week || offset < 0 || offset > LAST_WEEK_OFFSET) return;
+    setIsLoading(true);
+    void loadWeek(offset === 0 ? null : addDays(week.today, 7 * offset));
   }
 
   function reload() {
-    void loadWeek(weekOffset, false);
+    return loadWeek(requestedStartRef.current);
   }
+
+  useOnReturn((isNewDay) => {
+    if (isNewDay) {
+      // Yesterday still stands there as today, so no tap may reach it.
+      setWeek(null);
+      shownStartRef.current = undefined;
+    }
+    void loadWeek(requestedStartRef.current, { isQuiet: true });
+  });
 
   async function toggleTask(task: WeekTask) {
     if (pendingTaskIds.has(task.id)) return;
@@ -156,12 +165,46 @@ export function useWeek() {
     }
   }
 
+  // The same record the Nutrition page checks off.
+  async function toggleMeal(meal: WeekMeal, date: string) {
+    const key = mealKey(meal, date);
+    if (pendingMealKeys.has(key)) return;
+
+    setActionError(null);
+    setPendingMealKeys((current) => new Set(current).add(key));
+    try {
+      const { error, response } = meal.eaten
+        ? await uncheckMeal(meal.meal_id, date)
+        : await checkMeal(meal.meal_id, date);
+      if (response.ok) {
+        setWeek((current) =>
+          current ? withMeal(current, date, { ...meal, eaten: !meal.eaten }) : current,
+        );
+      } else {
+        setActionError(mealErrorMessage(error, `We couldn't update ${meal.title}.`));
+      }
+      // Replaces a read from before the check that is still on its way. After an error too: the
+      // meal may have been checked or changed on another screen.
+      void reload();
+    } catch {
+      setActionError("We couldn't reach Spoons Up. Please try again.");
+    } finally {
+      setPendingMealKeys((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }
+  }
+
   // Shows a task at a new place before anything is saved, while Week asks how far it reaches.
   function previewPlacement(task: WeekTask, placement: TaskPlacement) {
+    aheadRef.current.set(task.id, placedTask(task, placement));
     setWeek((current) => (current ? withTask(current, placedTask(task, placement)) : current));
   }
 
   function restoreTask(task: WeekTask) {
+    aheadRef.current.delete(task.id);
     setWeek((current) => (current ? withTask(current, task) : current));
   }
 
@@ -178,6 +221,7 @@ export function useWeek() {
     const placed = placedTask(task, placement);
     setActionError(null);
     setPendingTaskIds((current) => new Set(current).add(task.id));
+    aheadRef.current.set(task.id, scope === "repeat" ? task : placed);
     setWeek((current) =>
       current ? withTask(current, scope === "repeat" ? task : placed) : current,
     );
@@ -191,14 +235,16 @@ export function useWeek() {
               duration_minutes: placed.duration_minutes ?? 60,
             })
           : await updateTask(task.id, placement);
+      aheadRef.current.delete(task.id);
       if (error) {
         setWeek((current) => (current ? withTask(current, task) : current));
         setActionError(errorMessage(error, "Task could not be moved."));
       } else {
         // A move can change other numbers, such as the week's hours, so read the week again.
-        await loadWeek(weekOffset, false);
+        await reload();
       }
     } catch {
+      aheadRef.current.delete(task.id);
       setWeek((current) => (current ? withTask(current, task) : current));
       setActionError("We couldn't reach Spoons Up. Please try again.");
     } finally {
@@ -225,7 +271,7 @@ export function useWeek() {
         setActionError(errorMessage(error, "Task could not be pasted."));
         return;
       }
-      await loadWeek(weekOffset, false);
+      await reload();
     } catch {
       setActionError("We couldn't reach Spoons Up. Please try again.");
     }
@@ -237,17 +283,20 @@ export function useWeek() {
 
     setActionError(null);
     setPendingTaskIds((current) => new Set(current).add(task.id));
+    aheadRef.current.set(task.id, null);
     setWeek((current) => (current ? withoutTask(current, task.id) : current));
 
     try {
       const { error, response } = await deleteTask(task.id, scope);
+      aheadRef.current.delete(task.id);
       if (response.status !== 204) {
         setWeek((current) => (current ? withTask(current, task) : current));
         setActionError(errorMessage(error, "Task could not be deleted."));
       } else {
-        await loadWeek(weekOffset, false);
+        await reload();
       }
     } catch {
+      aheadRef.current.delete(task.id);
       setWeek((current) => (current ? withTask(current, task) : current));
       setActionError("We couldn't reach Spoons Up. Please try again.");
     } finally {
@@ -267,11 +316,13 @@ export function useWeek() {
     loadError,
     actionError,
     pendingTaskIds,
-    showCurrentWeek: () => void loadWeek(0),
-    showPreviousWeek: () => void loadWeek(weekOffset - 1),
-    showNextWeek: () => void loadWeek(weekOffset + 1),
+    pendingMealKeys,
+    showCurrentWeek: () => openWeek(0),
+    showPreviousWeek: () => openWeek(weekOffset - 1),
+    showNextWeek: () => openWeek(weekOffset + 1),
     reload,
     toggleTask,
+    toggleMeal,
     previewPlacement,
     restoreTask,
     placeTask,
@@ -279,6 +330,31 @@ export function useWeek() {
     removeTask,
   };
 
+}
+
+// 0 for the week that holds today, 1 for the one after it. The server sets where weeks start.
+function weeksAhead({ today, period_start }: WeekResponse) {
+  const days = (Date.parse(period_start) - Date.parse(today)) / (24 * 60 * 60 * 1000);
+  return Math.max(0, Math.ceil(days / 7));
+}
+
+// A meal can be waiting on one day and free on another.
+export function mealKey(meal: WeekMeal, date: string) {
+  return `${meal.meal_id}-${date}`;
+}
+
+function withMeal(week: WeekResponse, date: string, meal: WeekMeal): WeekResponse {
+  return {
+    ...week,
+    days: week.days.map((day) =>
+      day.date === date
+        ? {
+            ...day,
+            meals: day.meals.map((item) => (item.meal_id === meal.meal_id ? meal : item)),
+          }
+        : day,
+    ),
+  };
 }
 
 function placedTask(task: WeekTask, placement: TaskPlacement): WeekTask {

@@ -437,14 +437,39 @@ Daily checklists in Morning, Noon and Evening slots on their own page, standalon
 - Manually check items before and after 02:00, delete an item and see earlier days unchanged, and use the page on a phone
 - **Done when:** the boxes are empty after 02:00 each day, a check at 00:30 counts for the previous day, and deleting an item never changes an earlier day's percentage
 
-## Slice 10 — Notifications
+## Slice 10 — Blocks
 
-46. `reminders` and `devices` migration, token registration
-47. Write a reminder on timed scheduled task create, update it when timing changes, and cancel it on time or schedule removal or delete
-48. Reminders for timed tasks the slice 3 job generated before this slice existed — backfill once, then generation writes them itself
-49. Scheduler — scan due reminders every minute, fan out to the user's tokens, prune invalid ones
-50. `apps/mobile`: Expo, the same generated client, push registration
-51. **Done when:** a task an hour out produces a notification on a real device
+Fixed times such as sleep and office hours on the calendar, shown and never checked. Notifications move to Slice 11.
+
+- Migration: `blocks` with a title, weekdays, a start time and a length in any number of minutes up to a day
+- API: `POST /blocks`, `PATCH /blocks/{id}` and `DELETE /blocks/{id}`; `GET /week` returns each day's block parts, cut at midnight, and the blocks themselves. No rows are generated
+- API tests cover the cut at midnight, the end of a block that began the evening before the shown week, `week_start_day`, other users' rows, and Today, Journal and tasks staying empty
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: Block as the third choice where Week asks what to add; blocks drawn faintly behind the tasks without taking the slots' clicks, and listed above the day's tasks on a phone; one form with title, weekdays, start and end, and delete
+- **Done when:** a nightly sleep block shows on every day of every week without a checkbox, a task can still be drawn over it, and Today does not change
+
+## Slice 11 — Notifications
+
+Reminders on the phone for what has a time, through ntfy instead of the mobile app, device tokens and per-minute scheduler planned here before. `apps/mobile` is no longer needed for them; if it is built, it can take the delivery over from ntfy.
+
+- Migration: `notification_settings` and `reminders`, and `blocks.notify`, on by default
+- One mechanism for every kind of timed thing: `ReminderService.sync` works out the next 24 hours, compares them with what ntfy holds and sends the difference. It runs after each write that can change them and as the last step of the hourly job
+- `GET` and `PATCH /notifications` and `POST /notifications/test`; `NTFY_BASE_URL` and the optional `NTFY_TOKEN` in the environment
+- API tests cover the window's edges, local times across a clock change, renames, moves, checks, archiving and deletes, past reminders, a task planned too late for its lead, ntfy failing halfway, losing an answer and recovering, two syncs at once, ntfy being told before the response starts, a failed sync leaving the write intact, and the hourly job outliving any failure of its reminders
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: a bell in the header opens the notifications dialog with the switch, the steps for the phone, a test and the task reminder; the block form gets its switch
+- **Done when:** a task a few minutes out rings on the phone with the web client closed, moving it moves the reminder, checking it cancels it, and a bedtime block notifies at its start
+
+## Slice 12 — Nutrition
+
+Meals with their times, a notification and a check for each day; see [`docs/nutrition`](../nutrition/README.md). The menu stays in the user's notes.
+
+- Migration: `meals` and `meal_entries`
+- API: `GET /meals` for a day, `POST`, `PATCH` and `DELETE /meals`, and `POST` and `DELETE /meals/{id}/check`; `GET /week` returns the meals shown on the calendar, and today; meals join the reminders as their third source
+- API tests cover the days a meal is asked for, the user's midnight, the percentages, the shared record on Week, the notification of an eaten meal, and other users' rows
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: Nutrition becomes selectable in the header and brings its own sidebar; the Meals page with one-tap checks, the days before, the settings of each meal and the percentages; meals on Week beside the tasks. Blocks and meals share one form
+- **Done when:** a meal set up once notifies at its time, the notification opens its day, and a check there shows on Week and the other way round
 
 ---
 

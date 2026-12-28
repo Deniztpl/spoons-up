@@ -9,8 +9,11 @@ nutrition.
 - **Habits** track daily or weekly consistency.
 - **Goals** define weekly progress in hours.
 - **Tasks** turn goals into concrete scheduled work.
+- **Blocks** show fixed times such as sleep and office hours on the calendar.
+- **Meals** come with their time and are checked off each day.
+- **Notifications** reach the phone for everything with a time, through [ntfy](https://ntfy.sh).
 
-The current implementation focuses on the Goals & Habits domain. Development status
+Goals & Habits is the main domain, and Nutrition covers the meals. Development status
 and upcoming slices are tracked in
 [`docs/goals-habits/plan.md`](docs/goals-habits/plan.md).
 
@@ -77,7 +80,7 @@ Read [`docs/goals-habits/design.md`](docs/goals-habits/design.md) for product
 decisions, [`docs/goals-habits/api-contract.md`](docs/goals-habits/api-contract.md)
 for request and response shapes, and
 [`docs/goals-habits/project-structure.md`](docs/goals-habits/project-structure.md)
-for code placement rules. Production runs on Vercel (web and API) with Supabase Postgres;
+for code placement rules. Nutrition has its own [`docs/nutrition`](docs/nutrition/README.md). Production runs on Vercel (web and API) with Supabase Postgres;
 see **Deployment topology** and **Migrations** in the design document.
 
 ## License

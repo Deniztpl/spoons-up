@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { weekdayForDate } from "../../../lib/calendarTime";
 import { listActiveAreas, type Area } from "../../areas/api/areasApi";
 import {
   createGoalRule,
@@ -472,11 +473,6 @@ function taskChanges(draft: TaskDraft) {
     changes.duration_minutes = values.duration_minutes;
   }
   return Object.keys(changes).length > 0 ? changes : null;
-}
-
-function weekdayForDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  return date.getUTCDay() || 7;
 }
 
 export function taskErrorMessage(error: unknown, fallback: string) {

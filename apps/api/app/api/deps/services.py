@@ -3,9 +3,13 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.api.deps.db import DatabaseSession
+from app.core.ntfy import NtfyClient, get_ntfy_client
 from app.repositories.areas import AreaRepository
+from app.repositories.blocks import BlockRepository
 from app.repositories.goals import GoalRepository
 from app.repositories.habits import HabitRepository
+from app.repositories.meals import MealRepository
+from app.repositories.notifications import NotificationRepository
 from app.repositories.period_results import PeriodResultRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.routines import RoutineRepository
@@ -13,10 +17,14 @@ from app.repositories.tasks import TaskRepository
 from app.repositories.users import UserRepository
 from app.services.areas import AreaService
 from app.services.auth import AuthService
+from app.services.blocks import BlockService
 from app.services.goals import GoalService
 from app.services.habits import HabitService
 from app.services.journal import JournalService
 from app.services.login_attempts import login_attempt_limiter
+from app.services.meals import MealService
+from app.services.notifications import NotificationService
+from app.services.reminders import ReminderService
 from app.services.results import ResultsService
 from app.services.routines import RoutineService
 from app.services.tasks import TaskService
@@ -140,10 +148,61 @@ def get_week_service(session: DatabaseSession) -> WeekService:
         UserRepository(session),
         GoalRepository(session),
         AreaRepository(session),
+        BlockRepository(session),
+        MealRepository(session),
     )
 
 
 WeekServiceDependency = Annotated[WeekService, Depends(get_week_service)]
+
+
+def get_block_service(session: DatabaseSession) -> BlockService:
+    return BlockService(session, BlockRepository(session))
+
+
+BlockServiceDependency = Annotated[BlockService, Depends(get_block_service)]
+
+
+def get_meal_service(session: DatabaseSession) -> MealService:
+    return MealService(session, MealRepository(session), UserRepository(session))
+
+
+MealServiceDependency = Annotated[MealService, Depends(get_meal_service)]
+NtfyClientDependency = Annotated[NtfyClient, Depends(get_ntfy_client)]
+
+
+def get_reminder_service(
+    session: DatabaseSession,
+    ntfy_client: NtfyClientDependency,
+) -> ReminderService:
+    return ReminderService(
+        session,
+        NotificationRepository(session),
+        UserRepository(session),
+        TaskRepository(session),
+        BlockRepository(session),
+        MealRepository(session),
+        ntfy_client,
+    )
+
+
+ReminderServiceDependency = Annotated[ReminderService, Depends(get_reminder_service)]
+
+
+def get_notification_service(
+    session: DatabaseSession,
+    reminder_service: ReminderServiceDependency,
+    ntfy_client: NtfyClientDependency,
+) -> NotificationService:
+    return NotificationService(
+        session,
+        NotificationRepository(session),
+        reminder_service,
+        ntfy_client,
+    )
+
+
+NotificationServiceDependency = Annotated[NotificationService, Depends(get_notification_service)]
 
 
 def get_results_service(session: DatabaseSession) -> ResultsService:

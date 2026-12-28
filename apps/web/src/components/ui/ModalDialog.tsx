@@ -70,15 +70,26 @@ export function ModalDialog({
     }
   };
 
-  const handleBackdropClick = (event: MouseEvent<HTMLDivElement>) => {
+  // The second press of a double-click that opened the dialog lands on the backdrop: it neither
+  // takes the focus out of the dialog nor closes it.
+  const handleBackdropPress = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {
+      event.preventDefault();
+    }
+  };
+
+  const handleBackdropClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && event.detail < 2) {
       onClose();
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/28 p-4"
+      // One full column keeps the dialog inside a phone's width; an automatic one would grow
+      // to the dialog's own.
+      className="fixed inset-0 z-50 grid grid-cols-1 place-items-center bg-ink/28 p-4"
+      onMouseDown={handleBackdropPress}
       onClick={handleBackdropClick}
     >
       <div

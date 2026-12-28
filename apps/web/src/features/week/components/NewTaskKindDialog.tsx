@@ -4,7 +4,7 @@ import { CloseIcon } from "../../../components/ui/CloseIcon";
 import { ModalDialog } from "../../../components/ui/ModalDialog";
 import { formatDuration } from "../../../lib/duration";
 
-export type NewTaskKind = "goal" | "journal";
+export type NewTaskKind = "goal" | "journal" | "block";
 
 type NewTaskKindDialogProps = {
   scheduledDate: string;
@@ -18,7 +18,7 @@ const dateFormat = new Intl.DateTimeFormat("en", { weekday: "short", month: "sho
 const choiceClassName =
   "flex w-full items-center gap-3 rounded-[10px] border border-ink/12 bg-card px-3.5 py-3 text-left transition hover:border-accent/40 hover:bg-well focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
-// Week asks which kind of task a slot or the add button is for before opening that form.
+// Week asks whether a slot or the add button is for a task or a block before opening that form.
 export function NewTaskKindDialog({
   scheduledDate,
   startTime,
@@ -31,6 +31,8 @@ export function NewTaskKindDialog({
   const goalHintId = useId();
   const journalTitleId = useId();
   const journalHintId = useId();
+  const blockTitleId = useId();
+  const blockHintId = useId();
   const goalButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -92,6 +94,23 @@ export function NewTaskKindDialog({
             </span>
             <span id={journalHintId} className="text-xs text-ink-soft">
               A new to-do, or open work from your Journal.
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-labelledby={blockTitleId}
+          aria-describedby={blockHintId}
+          className={choiceClassName}
+          onClick={() => onChoose("block")}
+        >
+          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px] bg-ink/15" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span id={blockTitleId} className="text-sm font-medium text-ink">
+              Block
+            </span>
+            <span id={blockHintId} className="text-xs text-ink-soft">
+              Fixed time such as sleep. Shown, never checked.
             </span>
           </span>
         </button>

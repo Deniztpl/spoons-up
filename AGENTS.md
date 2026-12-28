@@ -18,6 +18,8 @@ Monorepo for a personal habit and task tracker.
 - `docs/goals-habits/api-contract.md` — request and response shapes for the current slice.
 - `docs/goals-habits/project-structure.md` — target code placement and rules for growing the repository without empty scaffolding.
 
+- `docs/nutrition/design.md` and `docs/nutrition/api-contract.md` — the same for the Nutrition domain.
+
 Each domain's documentation lives under `docs/<domain>/`.
 
 ## General rules

@@ -3,6 +3,11 @@ import { useId, useState } from "react";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { useAreaLookup } from "../../features/areas/hooks/useAreaLookup";
 import type { AuthActionResult } from "../../features/auth/AuthContext";
+import type { Block } from "../../features/blocks/api/blocksApi";
+import {
+  BlockFormDialog,
+  type NewBlockDefaults,
+} from "../../features/blocks/components/BlockFormDialog";
 import { JournalTaskDialog } from "../../features/journal/components/JournalTaskDialog";
 import { OpenStepsDialog } from "../../features/journal/components/OpenStepsDialog";
 import { useJournalTaskForm } from "../../features/journal/hooks/useJournalTaskForm";
@@ -40,8 +45,10 @@ export function WeekPage({
     onDeleted: weekState.reload,
   });
   const journalForm = useJournalTaskForm({ onSaved: weekState.reload });
+  // The block being edited, or the slot a new one is for.
+  const [openBlock, setOpenBlock] = useState<Block | NewBlockDefaults | null>(null);
   const [isLaterOpen, setIsLaterOpen] = useState(false);
-  // A slot or the add button first asks which kind of task it is for.
+  // A slot or the add button first asks what to add: a Goal or Journal task, or a block.
   const [newTask, setNewTask] = useState<NewTaskDefaults | null>(null);
   const [confirmingTask, setConfirmingTask] = useState<WeekTask | null>(null);
   const [deletingTask, setDeletingTask] = useState<WeekTask | null>(null);
@@ -112,8 +119,10 @@ export function WeekPage({
     setNewTask(null);
     if (kind === "goal") {
       taskForm.openCreate(newTask);
-    } else {
+    } else if (kind === "journal") {
       journalForm.open(newTask);
+    } else {
+      setOpenBlock(newTask);
     }
   };
 
@@ -121,7 +130,7 @@ export function WeekPage({
   // progress, and finishing an item takes its open steps off the calendar: read the week again.
   const toggleTask = async (task: WeekTask) => {
     await weekState.toggleTask(task);
-    weekState.reload();
+    void weekState.reload();
   };
 
   // Finishing an item with open steps asks first.
@@ -249,6 +258,11 @@ export function WeekPage({
               onToggle={requestToggle}
               onPaste={(task, spot) => void weekState.pasteTask(task, spot)}
               onRequestDelete={requestDelete}
+              pendingMealKeys={weekState.pendingMealKeys}
+              onToggleMeal={(meal, date) => void weekState.toggleMeal(meal, date)}
+              onEditBlock={(blockId) =>
+                setOpenBlock(week.blocks.find((block) => block.id === blockId) ?? null)
+              }
             />
             {isHoursOpen ? (
               <WeekHoursPanel
@@ -338,6 +352,17 @@ export function WeekPage({
           onDurationChange={journalForm.setDurationMinutes}
           onSubmit={() => void journalForm.save()}
           onClose={journalForm.close}
+        />
+      ) : null}
+
+      {openBlock ? (
+        <BlockFormDialog
+          source={openBlock}
+          onDone={() => {
+            setOpenBlock(null);
+            void weekState.reload();
+          }}
+          onClose={() => setOpenBlock(null)}
         />
       ) : null}
 

@@ -82,6 +82,7 @@ def test_week_returns_seven_ordered_days_and_tasks(
     assert response.status_code == 200
     body = response.json()
     assert body["period_start"] == "2026-09-21"
+    assert body["today"] == "2026-09-24"
     assert [day["date"] for day in body["days"]] == [
         "2026-09-21",
         "2026-09-22",
@@ -187,6 +188,8 @@ def test_week_uses_the_users_timezone_and_week_start_day(
 
     assert monday_start.status_code == 200
     assert monday_start.json()["period_start"] == "2026-09-28"
+    # Still Sunday in UTC.
+    assert monday_start.json()["today"] == "2026-09-28"
     assert sunday_start.status_code == 200
     assert sunday_start.json()["period_start"] == "2026-09-27"
 

@@ -41,12 +41,16 @@ def test_app_settings_have_environment_safe_defaults(
     monkeypatch.delenv("CORS_ORIGINS", raising=False)
     monkeypatch.delenv("ACTIVE_USER_DAYS", raising=False)
     monkeypatch.delenv("REGISTRATION_ENABLED", raising=False)
+    monkeypatch.delenv("NTFY_BASE_URL", raising=False)
+    monkeypatch.delenv("NTFY_TOKEN", raising=False)
 
     app_settings = AppSettings(_env_file=None)
 
     assert app_settings.cors_origin_list == []
     assert app_settings.active_user_days == 30
     assert app_settings.registration_enabled is True
+    assert app_settings.ntfy_base_url == "https://ntfy.sh"
+    assert app_settings.ntfy_token.get_secret_value() == ""
 
 
 def test_app_settings_read_deployment_overrides(

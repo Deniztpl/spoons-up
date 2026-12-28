@@ -39,7 +39,7 @@ Two different things, don't mix them:
 
 **Durations**
 
-Hours are the one measure of work. `duration_minutes` on tasks and rules is a whole number of minutes in 15-minute steps from 15 to 1440; any other value is a 422 `validation_error`. Goal targets are whole hours, and hours returned by progress and week reads are numbers in quarter hours, such as `12.25`.
+Hours are the one measure of work. `duration_minutes` on tasks and rules is a whole number of minutes in 15-minute steps from 15 to 1440; any other value is a 422 `validation_error`. A block counts toward nothing, so its `duration_minutes` is any whole number of minutes from 1 to 1440. Goal targets are whole hours, and hours returned by progress and week reads are numbers in quarter hours, such as `12.25`.
 
 **Common errors**
 
@@ -48,9 +48,10 @@ Hours are the one measure of work. `duration_minutes` on tasks and rules is a wh
 | 401 | missing, expired or invalid access token |
 | 403 | an authenticated or public operation is disabled by configuration |
 | 404 | resource does not exist, or belongs to another user |
-| 409 | uniqueness conflict |
+| 409 | uniqueness conflict, or the resource is not in a state that allows the action |
 | 429 | an authentication attempt is temporarily rate limited |
 | 422 | request body fails validation |
+| 503 | a service the request depends on did not answer |
 
 ---
 
@@ -76,9 +77,9 @@ Called directly on the API's Vercel deployment by cron-job.org every hour. The r
 X-Cron-Secret: <CRON_SECRET>
 ```
 
-The supplied value is compared with the configured secret using `hmac.compare_digest`. A successful request calls the same idempotent hourly job function as the local Compose scheduler.
+The supplied value is compared with the configured secret using `hmac.compare_digest`. A successful request calls the same idempotent hourly job function as the local Compose scheduler: task generation, freezing closed weeks, then handing the next day's reminders to ntfy.
 
-**204** — the hourly job completed.
+**204** — the hourly job completed. Reminders that could not be handed over do not change the answer; the next run sends them.
 
 | Error | When |
 |---|---|
@@ -457,7 +458,7 @@ A rule is a pre-fill for generation, not a contract. `byweekday` and `duration_m
 { "id": "21", "goal_id": "7", "byweekday": [1, 3, 5], "start_time": "19:00", "duration_minutes": 240 }
 ```
 
-The rule adds its tasks from today through the current window in the same request, copying its time and duration. A reminder is written only for a timed task. Without a `start_time` the tasks are untimed: on their day, with their hours, at no set time.
+The rule adds its tasks from today through the current window in the same request, copying its time and duration. Without a `start_time` the tasks are untimed: on their day, with their hours, at no set time.
 
 A goal can hold several rules at once — `{Mon, Wed, Fri} 19:00` alongside `{Mon, Tue} 07:00`. A four-hour rule still generates one task per occurrence; two different times on the same day still use two rules.
 
@@ -598,7 +599,7 @@ When supplied, `scheduled_date` cannot be earlier than today in the user's timez
 
 **200** — the updated task. `occurrence_date` never changes here. `period_start` follows the rules above.
 
-Changing a timed task updates its reminder. Clearing its time cancels the reminder; adding a time creates one.
+With notifications on, a task's reminder follows its title and its time: clearing the time cancels it, and adding one creates it. See **Notifications**.
 
 | Error | When |
 |---|---|
@@ -692,6 +693,61 @@ Repeat off, from the edit form of a repeating task.
 |---|---|
 | 404 `not_found` | no such task, or it sits under an archived area |
 | 422 `validation_error` | the task does not repeat (`rule_id`) |
+
+---
+
+### Blocks
+
+Fixed times that repeat every week and are only shown on the calendar.
+
+A block object:
+
+```json
+{
+  "id": "9",
+  "title": "Sleep",
+  "byweekday": [1, 2, 3, 4, 5, 6, 7],
+  "start_time": "23:30",
+  "duration_minutes": 480,
+  "notify": true,
+  "created_at": "2026-12-28T07:30:00Z"
+}
+```
+
+`byweekday` holds the ISO weekdays the block starts on, in order. A block that runs past midnight continues into the next day. `notify` says whether its start sends a notification. There is no `GET /blocks`; blocks are read through `/week`.
+
+#### POST /blocks
+
+```json
+{ "title": "Sleep", "byweekday": [1, 2, 3, 4, 5, 6, 7], "start_time": "23:30", "duration_minutes": 480, "notify": true }
+```
+
+All fields except `notify`, which defaults to true, are required.
+
+**201** — the created block.
+
+| Error | When |
+|---|---|
+| 422 `validation_error` | empty title, no weekday, a repeated or unknown weekday, a `start_time` that is not a local time, or a `duration_minutes` outside 1 to 1440 |
+
+#### PATCH /blocks/{id}
+
+Same body, all fields optional. The change shows in every week at once.
+
+**200** — the updated block.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such block |
+| 422 `validation_error` | as on create, or an explicit null |
+
+#### DELETE /blocks/{id}
+
+**204** — the block leaves every week.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such block |
 
 ---
 
@@ -1020,9 +1076,20 @@ Any date inside these three weeks works — the server resolves it to `period_st
 ```json
 {
   "period_start": "2026-09-14",
+  "today": "2026-09-14",
   "days": [
-    { "date": "2026-09-14", "tasks": [ ... ] },
-    { "date": "2026-09-15", "tasks": [] }
+    {
+      "date": "2026-09-14",
+      "tasks": [ ... ],
+      "blocks": [
+        { "block_id": "9", "title": "Sleep", "start_time": "00:00", "duration_minutes": 450 },
+        { "block_id": "9", "title": "Sleep", "start_time": "23:30", "duration_minutes": 30 }
+      ],
+      "meals": [
+        { "meal_id": "4", "title": "Lunch", "start_time": "12:30", "duration_minutes": 30, "eaten": true }
+      ]
+    },
+    { "date": "2026-09-15", "tasks": [], "blocks": [ ... ], "meals": [ ... ] }
   ],
   "later_tasks": {
     "count": 2,
@@ -1030,11 +1097,16 @@ Any date inside these three weeks works — the server resolves it to `period_st
   },
   "goals": [
     { "goal_id": "7", "area_id": "3", "title": "Music", "target": 20, "done": 8, "planned": 8 }
-  ]
+  ],
+  "blocks": [ ... ]
 }
 ```
 
-`days` always holds seven entries in order, so the client draws columns without knowing `week_start_day`. Task objects are the same shape as in `/today`.
+`days` always holds seven entries in order, so the client draws columns without knowing `week_start_day`. Task objects are the same shape as in `/today`. `today` is the user's date at the time of the read: earlier days have elapsed, and a later day's meals cannot be checked yet.
+
+A day's `blocks` are the parts of the user's blocks that fall on it, ordered by `start_time`. The server cuts a block at midnight, so a block that runs past it has one part on the day it starts and one from `00:00` on the next day, and the first day of the week carries the end of a block that began the day before the shown week. The top-level `blocks` holds the block objects themselves, which the client opens in the block form.
+
+A day's `meals` are the meals it asks for that have `show_on_calendar`, ordered by `start_time`. They are checked with `POST` and `DELETE /meals/{id}/check`; see the [Nutrition contract](../nutrition/api-contract.md).
 
 `goals` feeds the hours panel for the shown week: one entry per goal with a `weekly_target` in an active area, ordered by area and then goal creation, as on the Areas screen. All three values are hours (see **Durations**):
 
@@ -1048,13 +1120,13 @@ Any date inside these three weeks works — the server resolves it to `period_st
 
 The list includes non-deleted ad-hoc tasks (`occurrence_date` is null) and rule-generated tasks the user moved there (`scheduled_date != occurrence_date`). Untouched occurrences generated automatically by rules are excluded. The normal visibility rule still applies: tasks under an archived area are excluded.
 
-Today and Week have separate Goal and Journal task components. On Today the date is today and disabled. On Week it is editable with today as its minimum and no maximum. Drawing a range on a today-or-future slot, double-clicking one or the header add action first asks which kind, then opens that component with the proposed date, time and duration. Elapsed slots in the current week remain visible and pending tasks on them may be dragged or edited to today or later, but a past slot never accepts creation, a paste or a drop.
+Today and Week have separate Goal and Journal task components. On Today the date is today and disabled. On Week it is editable with today as its minimum and no maximum. Drawing a range on a today-or-future slot, double-clicking one or the header add action first asks for Goal, Journal or Block, then opens that component with the proposed date, time and duration. Elapsed slots in the current week remain visible and pending tasks on them may be dragged or edited to today or later, but a past slot never accepts creation, a paste or a drop.
 
 Week's direct edits use the task endpoints: a move or resize is `PATCH /tasks/{id}` with `scheduled_date`, `start_time` and `duration_minutes` (only `duration_minutes` for a resize on an elapsed day), or `PATCH /tasks/{id}/repeat` for This and following; a paste is `POST /tasks`, and a goal dropped from the hours panel opens the Goal component, which saves with `POST /tasks`; a delete is `DELETE /tasks/{id}`, with `scope=repeat` for This and following. The client shows each change before the response arrives and reads the week again afterwards, since a rule change redraws other tasks.
 
 Tasks with a null `scheduled_date` are absent. A Journal item put after the third week by its due date or a planning action participates in `later_tasks` like any other manually placed task. A top-level item with steps is not selectable from the Journal planning component; its open steps are selected individually.
 
-Habits are not in this response — the calendar shows scheduled work only.
+Habits are not in this response — the calendar shows scheduled work, blocks and meals only.
 
 | Error | When |
 |---|---|
@@ -1144,30 +1216,52 @@ Closed weeks are snapshotted by the scheduled job at the week turn in the user's
 
 ---
 
-### Devices
+### Notifications
 
-Push registration. The token comes from FCM or APNs, not from this API — it's the address the scheduler sends notifications to.
+Phone notifications through ntfy. There are no reminder endpoints: reminders follow the tasks, blocks and meals, and every write to areas, goals, rules, tasks, blocks and meals updates what ntfy holds before it answers.
 
-#### POST /devices
-
-```json
-{ "platform": "IOS", "token": "fH9a2k7x..." }
-```
-
-Sent when the client obtains a token: on first launch, and whenever the SDK reports a new one. Upserted on `(user_id, token)`, and `last_seen_at` is refreshed on every call — that timestamp is how the scheduler knows the device is still alive.
-
-`platform` is `IOS`, `ANDROID` or `WEB`.
-
-**201**
+A notifications object:
 
 ```json
-{ "id": "9", "platform": "IOS", "created_at": "...", "last_seen_at": "..." }
+{
+  "enabled": true,
+  "topic": "spoons-up-3f0c9d1e8b7a4c5d9e6f1a2b3c4d5e6f",
+  "subscribe_url": "ntfy://ntfy.sh/spoons-up-3f0c9d1e8b7a4c5d9e6f1a2b3c4d5e6f?display=Spoons%20Up",
+  "task_reminder_minutes": 5,
+  "has_failed": false
+}
 ```
 
-The token is not echoed back.
+- `topic` — the user's ntfy topic. It is created with the first change and stays the same after that. Whoever has it can read the notifications.
+- `subscribe_url` — opens the ntfy app on the phone and subscribes to the topic.
+- `task_reminder_minutes` — how long before its start a task notifies: 0 to 60, or null for no task reminders.
+- `has_failed` — ntfy did not confirm every change at the last attempt: some reminders may be missing, or still arrive after notifications were turned off. The next write or hourly run tries again.
 
-#### DELETE /devices/{id}
+#### GET /notifications
 
-**204** — the device stops receiving notifications. Called on logout.
+**200** — the notifications object. Before the first change `enabled` is false, `topic` and `subscribe_url` are null and `task_reminder_minutes` is 5.
 
-Devices are also pruned server-side when FCM or APNs reports the token as invalid.
+#### PATCH /notifications
+
+```json
+{ "enabled": true, "app_url": "https://spoons-up.example" }
+```
+
+All fields optional: `enabled`, `task_reminder_minutes` and `app_url`, the origin a tapped notification opens, which the client sends when it turns notifications on. Turning them on hands over the reminders of the next 24 hours; turning them off cancels every one ntfy holds.
+
+**200** — the notifications object after the change, with `has_failed` for the reminders it sent.
+
+| Error | When |
+|---|---|
+| 422 `validation_error` | `task_reminder_minutes` outside 0 to 60, an `app_url` that is not an `http` or `https` origin, or null for `enabled` or `app_url` |
+
+#### POST /notifications/test
+
+Sends one notification at once, with the priority of a task's reminder. No body.
+
+**204** — ntfy took it.
+
+| Error | When |
+|---|---|
+| 409 `notifications_off` | notifications are turned off |
+| 503 `notifications_unavailable` | ntfy could not be reached or refused the message |

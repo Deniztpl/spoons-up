@@ -1,6 +1,6 @@
 # Design — Spoons Up
 
-Personal task and habit tracking app. Areas group what you're trying to be consistent at; habits and goals live under them; weekly results roll up to the area. Journal holds goal-less work independently of areas. Routines are daily checklists that stand apart from both.
+Personal task and habit tracking app. Areas group what you're trying to be consistent at; habits and goals live under them; weekly results roll up to the area. Journal holds goal-less work independently of areas. Routines are daily checklists that stand apart from both. Blocks are fixed times that only sit on the calendar. Meals are the Nutrition domain and have their own [design](../nutrition/design.md); Week can show them.
 
 ---
 
@@ -34,7 +34,7 @@ Personal task and habit tracking app. Areas group what you're trying to be consi
 
 **Daily, weekly and left-behind views** — the today screen holds all three. Daily shows the day's timed tasks ordered by start time, then untimed tasks, above the `DAILY` habits; weekly shows `WEEKLY` habits alone. Left behind shows unfinished Journal work from earlier days and is hidden when empty. One endpoint returns all three views' data. Quota progress lives in the area view.
 
-**Hours are the unit** — time is the only measure of work. A task's duration is its size, a goal's weekly target is a number of hours, and its progress is the hours of its completed tasks; there is no separate block value. Hours are a plan to aim for, not a time sheet: a checked task counts its duration, and a week can go past its target.
+**Hours are the unit** — time is the only measure of work. A task's duration is its size, a goal's weekly target is a number of hours, and its progress is the hours of its completed tasks; there is no other unit of size. Hours are a plan to aim for, not a time sheet: a checked task counts its duration, and a week can go past its target.
 
 **Goals** — weekly quotas ("20 hours of music a week"), user-entered. `weekly_target` is a whole number of hours and is nullable for goals scheduled ad hoc. A goal's weekly `done` is `COALESCE(SUM(duration_minutes), 0) / 60` across its completed tasks, not the number of task rows. Durations move in 15-minute steps, so `done` can be 12.25 against a target of 20.
 
@@ -74,7 +74,7 @@ Duration is assigned only while planning or logging work on a day. One duration 
 
 **Left behind** — Today adds a third view after Daily and Weekly, visible only when it has rows. It contains every pending goal-less task whose `scheduled_date` is before today, with no age limit. Rows are oldest first and show their original date and time and only `Move to today`; moving changes `scheduled_date` alone. Journal work can appear both here and in the Journal picker. Goal work never appears here: a goal task left undone on an elapsed day stays on its day, and the week hours panel already counts its hours as not planned again. Listing it as well would show the same gap twice and turn a weekly quota into a debt of particular sessions. Missed hours are planned again from the panel, or by moving the task on Week.
 
-**Week scope and task entry** — Week has three destinations: the user's current week and the two weeks after it. It never navigates into a past week or beyond the third. The header add action, drawing a range on an empty today-or-future slot and double-clicking one first ask for Goal or Journal, then open the corresponding component with the proposed date, start time and duration; the header action proposes today only. Elapsed slots remain visible and their pending tasks can be moved to today or later, but they are not creation, paste or drop targets. A task with no `scheduled_date` never appears.
+**Week scope and task entry** — Week has three destinations: the user's current week and the two weeks after it. It never navigates into a past week or beyond the third. The header add action, drawing a range on an empty today-or-future slot and double-clicking one first ask for Goal, Journal or Block, then open the corresponding component with the proposed date, start time and duration; the header action proposes today only. Elapsed slots remain visible and their pending tasks can be moved to today or later, but they are not creation, paste or drop targets. A task with no `scheduled_date` never appears. Week and the Meals page read themselves again when they come back into view or online, because a phone can keep a page open past midnight and today decides what can be moved, created and checked. On a new day they show nothing until the read arrives, so that no tap lands on yesterday.
 
 **Editing on Week** — the seven-column calendar is edited in place, in 15-minute steps; the phone's day list keeps opening a task's form on tap. A task is dragged to another day or time, or between the untimed row and the timeline, and its bottom edge drags its duration, never below 15 minutes; while dragging it shows its new time range and duration. Pressing on an empty today-or-future slot and dragging draws a new task's range; double-clicking one proposes an hour. A change shows at once and saves in the background; a failed save puts the task back with the error. Pending work on an elapsed day can still move to today or later, and a done task there can change its duration but not move.
 
@@ -84,15 +84,19 @@ Duration is assigned only while planning or logging work on a day. One duration 
 
 **Week hours panel** — a right-hand panel, toggled from a top-right button, shows each goal with a weekly target for the shown week, grouped by area in its colour. Its target splits into three parts on one bar: done, planned and not planned. Done is the hours of its completed tasks in that week (`period_start`); planned is the hours of its pending tasks of that week on today or a later day, so undone work on an elapsed day drops out and its hours become not planned again; not planned is the target minus done and planned, never below zero. Hours beyond the target show as extra, such as +2h. The panel starts open where the sidebar shows and closed on narrower screens, then remembers the choice on the device; on a phone the button opens the same rows above the day list. A row can be dragged onto a today-or-future slot or a day's untimed row: a chip follows the pointer off the calendar and the slot shows where the task would go. Dropping opens the Goal component with that goal chosen, the day, the slot's time and an hour, as a double-click does; nothing is created until it is saved.
 
+**Blocks** — fixed time that only sits on the calendar, such as sleep or office hours. A block is not a task: it has no checkbox, status or history, it never appears in Today, Journal or Left behind, and its hours count toward no goal, area or week. It belongs to no goal, area or Journal item. It repeats every week on its chosen weekdays until it is deleted, with no end date and no one-off block; other hours at the weekend are a second block. Work to be checked off is a Goal or Journal task, and time that should only be seen is a block.
+
+**Blocks on Week** — Week draws every block faintly behind the tasks, straight from its one row. No rows are generated for its days, so a change shows in every week at once, on elapsed days too. A block that runs past midnight is cut there: each day shows its own part, and the first day of the week opens with the end of a block that began the evening before. Blocks let the pointer through, so the slots under them still take a drawn range, a double-click, a drop and a paste; only a block's title opens its form, and a block is not dragged or resized. The title stays in view while its block is scrolled past. A block a task covers completely has no title to click; it opens from a day without that task, with the keyboard, or from the phone's list. A phone lists the day's blocks above its tasks. The form has a start and an end instead of a duration: moving the start keeps the length, and an end at or before the start falls on the next day. The length can be any number of minutes up to 24 hours, because nothing counts it in quarter hours. A switch, on by default, decides whether the start notifies; see **Notifications**.
+
 **Tasks beyond Week** — manually placed tasks after the end of Week's third week remain visible even though the calendar cannot navigate there. `GET /week` returns their count and complete task list. A Journal item whose due date schedules it after that week is included. Choosing a later task opens it in that edit form; creating work no longer offers the shared `No goal` choice from earlier slices. Ad-hoc tasks and moved rule occurrences are included; untouched generated occurrences are not.
 
 **Repeat from a task** — Repeat is available only in the Goal component. With Repeat off it creates an ad-hoc goal task; with it on it creates a rule and lets that rule generate the occurrences. The form shows only the rule's weekdays because time and duration already sit in the task fields. Editing the task never edits the rule; editing its schedule patches the linked rule and uses the existing regeneration behaviour.
 
 **Repeat on and off while editing** — turning Repeat on for an ad-hoc goal task creates a rule from the task's time and duration, and the task becomes that rule's occurrence on its current date, so generation never adds a second task there. The chosen weekdays must include the task's own weekday. Turning Repeat off on a repeating task ends its schedule: the task is kept as an ad-hoc task, and the rule is deleted exactly as a rule delete does, taking its untouched pending tasks from the open week forward. These two conversions are the only writes that change a task's `occurrence_date`; while a task belongs to a rule it never changes.
 
-**Task generation** — `add_tasks(user_id, from, to)` expands a user's rules into task rows for a date range, copying nullable schedule values, and writes a reminder only for a timed task. Reads never generate; a task is on screen because a write or the daily job put it there. Idempotent through `INSERT ... ON CONFLICT DO NOTHING` on `(goal_id, rule_id, occurrence_date)`, so no bookkeeping table is needed.
+**Task generation** — `add_tasks(user_id, from, to)` expands a user's rules into task rows for a date range, copying nullable schedule values. Reads never generate; a task is on screen because a write or the daily job put it there. Idempotent through `INSERT ... ON CONFLICT DO NOTHING` on `(goal_id, rule_id, occurrence_date)`, so no bookkeeping table is needed.
 
-**Two triggers, no lazy reads** — a write that creates or changes a rule adds its current-window tasks in the same request, including timed reminders where applicable. The hourly maintenance job advances a rolling window of 21 days using each user's own timezone, so tasks can exist without the app being opened. Locally the Compose scheduler invokes it through system cron; in production cron-job.org calls `POST /internal/jobs/hourly`. Both entrypoints call the same idempotent job function. Nothing else calls `add_tasks`.
+**Two triggers, no lazy reads** — a write that creates or changes a rule adds its current-window tasks in the same request. The hourly maintenance job advances a rolling window of 21 days using each user's own timezone, so tasks can exist without the app being opened. Locally the Compose scheduler invokes it through system cron; in production cron-job.org calls `POST /internal/jobs/hourly`. Both entrypoints call the same idempotent job function. Nothing else calls `add_tasks`.
 
 **Dormant users are skipped** — the daily job only runs for users seen in the last 30 days; `users.last_seen_at` is refreshed on each authenticated request. Someone away longer has no window being written for them. Their first request back adds the window before anything is read, so they see a full calendar immediately and nothing was generated in the meantime.
 
@@ -144,11 +148,17 @@ Duration is assigned only while planning or logging work on a day. One duration 
 
 **Routine exclusions** — no weekdays, times, durations, notes, reminders or custom slots; no yesterday, calendar or day-by-day view; no link to an area, habit or Today; no restoring a deleted item.
 
-**Push notifications** — a reminder five minutes before a timed scheduled task starts. A `reminders` row is written only when a task has both `scheduled_date` and `start_time`, with `scheduled_at` in UTC; it is created, updated or cancelled as timing changes. A due-dated Journal item with a time receives the same reminder on its scheduled day. Untimed and unscheduled work receives none. A scheduler scans due reminders every minute and pushes to registered tokens through FCM/APNs.
+**Notifications** — what has a time can notify the phone: a task before it starts, and a block or a meal when it starts. Every open Goal or Journal task with a start time is included, five minutes ahead by default; one setting moves the lead for all tasks, from the start itself to an hour before, or turns task reminders off. A task planned or moved too late for its lead is announced at its start instead. One that has been announced is not announced again, unless its time or the lead changes. A block and a meal each have their own switch. Untimed work, finished, skipped and deleted tasks, tasks under an archived area and meals already eaten that day send nothing. Notifications are off until the user turns them on from the bell in the header.
 
-**Multi-device push** — a reminder fans out to every registered device. Invalid tokens are pruned on delivery failure.
+**Delivery through ntfy** — reminders reach the phone through [ntfy](https://ntfy.sh), a push service with its own phone app, so they need no mobile app of ours, no device tokens and no push credentials. Each user has one random topic, and a phone subscribes to it once through an `ntfy://` link. Whoever knows a topic can read it, so it is long, shown only to its user and never logged. Titles pass through the ntfy server; `NTFY_BASE_URL` can name a self-hosted one instead of ntfy.sh, version 2.16 or later, since older ones cannot cancel a waiting message. ntfy.sh allows each IP address 250 messages a day, and a Vercel Function shares its address with strangers, so it can refuse one now and then; handing reminders over up to a day ahead leaves many hourly runs to try again. Only an account with a paid plan has a limit of its own, which the optional `NTFY_TOKEN` then uses. Reminders for tasks and blocks use ntfy's highest priority, the only one its app can keep ringing until it is dismissed. Meals use the next one, which still reaches a sleeping phone at once but sounds only once.
 
-**Timezone-correct everywhere** — `scheduled_date`, `due_date` and an optional `start_time` are stored local; `users.timezone` holds an IANA name so DST is handled. The worker derives each user's today from their own timezone. Timed reminder values are converted to UTC once, at write time.
+**ntfy keeps the time** — a Vercel Function ends with its response and cannot wait for a reminder's time, and a cron call every minute would run it 1,440 times a day for a handful of reminders. A reminder is therefore handed to ntfy ahead of its time, and ntfy delivers it to the minute. `ReminderService.sync` is the only place that does this: it works out the reminders of the next 24 hours, compares them with the `reminders` rows, which record what ntfy holds, and publishes, replaces or cancels the difference. A row is written before its request and completed by the answer, so a request that ntfy may have carried out without its answer arriving is made again. A cancel within seconds of its message is made twice, because ntfy.sh stores messages in batches and a cancel can overtake one. It runs after every write that can change them, before the response is sent, and as the last step of the hourly job, which brings in what has entered the window. With a whole day handed over, hours of missed runs lose nothing.
+
+**Reminder identity** — a reminder's key is its kind, id, start in UTC and minutes before it, such as `task-481-20261228170000-5`, and is also its ntfy sequence ID. Publishing a key ntfy still holds replaces the waiting message, so a renamed task is announced by its new name. A new time is a new key: the ntfy app updates a notification it is still showing without a sound, so a moved task that kept its key could pass unheard.
+
+**A reminder never fails anything else** — a write is committed before its sync starts, and an error in the sync is logged, not returned. A sync stops at the first message ntfy refuses, and the next one goes on from there; until then the notifications dialog says that some are missing. Requests to ntfy time out after three seconds, and writes that waited their turn behind a sync that failed do not try again themselves, so an unreachable server slows a write by a few seconds and the delays do not add up. In the hourly job neither one user's failure nor a failure of the whole step fails the job, because cron-job.org disables a job that keeps failing. Like generation, the job skips users who have been away for 30 days; their reminders come back with their first write or the next hourly run.
+
+**Timezone-correct everywhere** — `scheduled_date`, `due_date` and an optional `start_time` are stored local; `users.timezone` holds an IANA name so DST is handled. The worker derives each user's today from their own timezone. Reminder times are converted to UTC each time they are worked out, so a clock change moves them with the local time.
 
 **Configurable week start** — `users.week_start_day` decides where the week boundary falls, and `period_start` is computed from it rather than assuming ISO Monday.
 
@@ -170,7 +180,9 @@ erDiagram
     users ||--o{ habits : has
     users ||--o{ goals : has
     users ||--o{ tasks : has
-    users ||--o{ devices : has
+    users ||--o{ blocks : has
+    users ||--o{ meals : has
+    users ||--o| notification_settings : has
     users ||--o{ reminders : has
     users ||--o{ period_results : has
     users ||--o{ refresh_tokens : has
@@ -275,6 +287,17 @@ erDiagram
         timestamptz created_at
     }
 
+    blocks {
+        bigint id PK
+        bigint user_id FK
+        text title
+        smallint_array byweekday
+        time start_time
+        int duration_minutes
+        boolean notify
+        timestamptz created_at
+    }
+
     period_results {
         bigint id PK
         bigint user_id FK
@@ -287,22 +310,22 @@ erDiagram
         numeric done
     }
 
-    reminders {
-        bigint id PK
-        bigint user_id FK
-        timestamptz scheduled_at
-        text status
-        jsonb payload
-        timestamptz sent_at
+    notification_settings {
+        bigint user_id PK
+        boolean enabled
+        text topic
+        text app_url
+        smallint task_reminder_minutes
+        timestamptz failed_at
         timestamptz created_at
     }
 
-    devices {
+    reminders {
         bigint id PK
         bigint user_id FK
-        text platform
-        text token
-        timestamptz last_seen_at
+        text key
+        timestamptz scheduled_at
+        jsonb payload
         timestamptz created_at
     }
 
@@ -468,6 +491,27 @@ Duration does not change occurrence identity: a four-hour occurrence is still on
 CHECK (duration_minutes BETWEEN 15 AND 1440 AND duration_minutes % 15 = 0)
 ```
 
+#### blocks
+
+| column | type | note |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | FK -> users |
+| title | text | |
+| byweekday | smallint[] | the weekdays it starts on, e.g. {1,2,3,4,5} |
+| start_time | time | |
+| duration_minutes | int | 1 to 1440, any minute; past midnight the block runs into the next day |
+| notify | boolean | default true; whether its start notifies |
+| created_at | timestamptz | |
+
+```sql
+CHECK (cardinality(byweekday) BETWEEN 1 AND 7)
+CHECK (byweekday <@ ARRAY[1, 2, 3, 4, 5, 6, 7]::smallint[])
+CHECK (duration_minutes BETWEEN 1 AND 1440)
+
+CREATE INDEX ON blocks (user_id);
+```
+
 #### period_results
 
 | column | type | note |
@@ -486,32 +530,36 @@ CHECK (duration_minutes BETWEEN 15 AND 1440 AND duration_minutes % 15 = 0)
 UNIQUE (ref_type, ref_id, period_start)
 ```
 
+#### notification_settings
+
+No row until notifications are first changed.
+
+| column | type | note |
+|---|---|---|
+| user_id | bigint | PK, FK -> users |
+| enabled | boolean | |
+| topic | text | unique, random; kept while notifications are off, so the phone stays subscribed |
+| app_url | text | nullable; the web client's origin, which a tapped notification opens |
+| task_reminder_minutes | smallint | nullable, 0 to 60, default 5; null sends none for tasks |
+| failed_at | timestamptz | nullable; set while ntfy has not taken every reminder it should hold |
+| created_at | timestamptz | |
+
 #### reminders
 
+One row per reminder handed to ntfy, deleted when it is cancelled or an hour after its time. Until then a delivered one keeps its task, which starts at most an hour later, from being announced twice.
+
 | column | type | note |
 |---|---|---|
 | id | bigint | PK |
 | user_id | bigint | FK -> users |
-| scheduled_at | timestamptz | UTC, when to send |
-| status | text | PENDING \| SENT \| CANCELLED |
-| payload | jsonb | title, body, deep link, ref |
-| sent_at | timestamptz | nullable |
-| created_at | timestamptz | |
+| key | text | kind, id, UTC start and minutes before it; the ntfy sequence ID |
+| scheduled_at | timestamptz | UTC, when ntfy delivers it |
+| payload | jsonb | nullable; title, message, priority and link as ntfy has them, null while a request is unanswered |
+| sent_at | timestamptz | when it was last handed to ntfy |
 
 ```sql
-CREATE INDEX ON reminders (scheduled_at) WHERE status = 'PENDING';
+UNIQUE (user_id, key)
 ```
-
-#### devices
-
-| column | type | note |
-|---|---|---|
-| id | bigint | PK |
-| user_id | bigint | FK -> users |
-| platform | text | IOS \| ANDROID \| WEB |
-| token | text | FCM / APNs device token |
-| last_seen_at | timestamptz | updated on every device registration |
-| created_at | timestamptz | |
 
 #### routine_items
 
