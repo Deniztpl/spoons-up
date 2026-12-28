@@ -29,6 +29,8 @@ def test_openapi_smoke() -> None:
         "/api/v1/habits/{habit_id}",
         "/api/v1/habits/{habit_id}/check",
         "/api/v1/journal",
+        "/api/v1/notifications",
+        "/api/v1/notifications/test",
         "/api/v1/progress",
         "/api/v1/routines",
         "/api/v1/routines/items",

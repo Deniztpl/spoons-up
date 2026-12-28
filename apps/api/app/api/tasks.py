@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Path, Query, Response, status
 
 from app.api.deps.auth import CurrentUserDependency
+from app.api.deps.reminders import SYNC_REMINDERS
 from app.api.deps.services import GoalServiceDependency, TaskServiceDependency
 from app.schemas.errors import ErrorResponse, ValidationErrorResponse
 from app.schemas.tasks import (
@@ -14,7 +15,7 @@ from app.schemas.tasks import (
     UpdateTaskRequest,
 )
 
-router = APIRouter(prefix="/tasks", tags=["tasks"])
+router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[SYNC_REMINDERS])
 
 READ_RESPONSES = {
     401: {"model": ErrorResponse},

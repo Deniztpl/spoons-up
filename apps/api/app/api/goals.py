@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Response, status
 
 from app.api.deps.auth import CurrentUserDependency
+from app.api.deps.reminders import SYNC_REMINDERS
 from app.api.deps.services import GoalServiceDependency
 from app.schemas.errors import ErrorResponse, ValidationErrorResponse
 from app.schemas.goals import (
@@ -15,8 +16,8 @@ from app.schemas.goals import (
     UpdateGoalRuleRequest,
 )
 
-goals_router = APIRouter(prefix="/goals", tags=["goals"])
-rules_router = APIRouter(prefix="/rules", tags=["goal rules"])
+goals_router = APIRouter(prefix="/goals", tags=["goals"], dependencies=[SYNC_REMINDERS])
+rules_router = APIRouter(prefix="/rules", tags=["goal rules"], dependencies=[SYNC_REMINDERS])
 
 READ_RESPONSES = {
     401: {"model": ErrorResponse},

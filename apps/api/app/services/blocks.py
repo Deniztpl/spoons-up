@@ -19,6 +19,7 @@ class BlockService:
                 byweekday=payload.byweekday,
                 start_time=payload.start_time,
                 duration_minutes=payload.duration_minutes,
+                notify=payload.notify,
             )
             response = BlockResponse.model_validate(block)
         return response
@@ -38,6 +39,7 @@ class BlockService:
                 byweekday=payload.byweekday,
                 start_time=payload.start_time,
                 duration_minutes=payload.duration_minutes,
+                notify=payload.notify,
             )
             response = BlockResponse.model_validate(block)
         return response

@@ -61,6 +61,8 @@ These cannot be inferred from the code and are easy to break.
 - A rule-generated task is soft-deleted (`status = DELETED`); an ad-hoc task is hard-deleted. A session This and following skips is `SKIPPED`: generation leaves it out like a deleted one, but a later This and following can bring it back.
 - Closed weeks in `period_results` are written once and never recomputed. Only the open week is computed live.
 - A block is one row that Week draws on its weekdays. It generates no rows and enters no task query, Today, Journal or progress.
+- All reminders go through `ReminderService.sync`. Nothing else talks to ntfy or writes `reminders`, except the test notification. A router whose writes can change what is due carries `SYNC_REMINDERS`; a new kind of timed thing is one more list in `_due_reminders`.
+- An ntfy topic is a secret: never log it or an ntfy URL.
 - Habit entries are sparse — a row exists only when checked off. There is no MISSED or SKIPPED state, and undo is a hard delete.
 - `archived_at` is a timestamp, not a flag. Past weeks read it to know whether an item existed then.
 

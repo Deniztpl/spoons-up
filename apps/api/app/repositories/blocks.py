@@ -27,6 +27,7 @@ class BlockRepository:
         byweekday: list[int],
         start_time: time,
         duration_minutes: int,
+        notify: bool,
     ) -> Block:
         block = Block(
             user_id=user_id,
@@ -34,6 +35,7 @@ class BlockRepository:
             byweekday=byweekday,
             start_time=start_time,
             duration_minutes=duration_minutes,
+            notify=notify,
         )
         self.session.add(block)
         self.session.flush()
@@ -47,6 +49,7 @@ class BlockRepository:
         byweekday: list[int] | None,
         start_time: time | None,
         duration_minutes: int | None,
+        notify: bool | None,
     ) -> Block:
         if title is not None:
             block.title = title
@@ -56,6 +59,8 @@ class BlockRepository:
             block.start_time = start_time
         if duration_minutes is not None:
             block.duration_minutes = duration_minutes
+        if notify is not None:
+            block.notify = notify
         self.session.flush()
         return block
 

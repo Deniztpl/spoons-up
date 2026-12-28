@@ -31,6 +31,7 @@ class CreateBlockRequest(BaseModel):
     byweekday: Weekdays
     start_time: LocalTime
     duration_minutes: BlockMinutes
+    notify: bool = True
 
 
 class UpdateBlockRequest(BaseModel):
@@ -38,8 +39,9 @@ class UpdateBlockRequest(BaseModel):
     byweekday: Weekdays | None = None
     start_time: LocalTime | None = None
     duration_minutes: BlockMinutes | None = None
+    notify: bool | None = None
 
-    @field_validator("title", "byweekday", "start_time", "duration_minutes")
+    @field_validator("title", "byweekday", "start_time", "duration_minutes", "notify")
     @classmethod
     def reject_explicit_null(cls, value: object) -> object:
         if value is None:
@@ -58,6 +60,7 @@ class BlockResponse(BaseModel):
     byweekday: list[int]
     start_time: time
     duration_minutes: int
+    notify: bool
     created_at: datetime
 
     @field_serializer("start_time")

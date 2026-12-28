@@ -99,6 +99,7 @@ function weekWithSleep(title = "Sleep") {
         byweekday: [1, 2, 3, 4, 5, 6, 7],
         start_time: "23:00",
         duration_minutes: 480,
+        notify: true,
         created_at: "2026-09-20T09:00:00Z",
       },
     ],
@@ -364,6 +365,7 @@ describe("Week page", () => {
       byweekday: [1, 5],
       start_time: "10:00",
       duration_minutes: 240,
+      notify: true,
     });
   });
 
@@ -428,6 +430,7 @@ describe("Week page", () => {
     await user.type(within(dialog).getByLabelText("Title"), "Night");
     await user.click(within(dialog).getByRole("button", { name: "Saturday" }));
     await user.click(within(dialog).getByRole("button", { name: "Sunday" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Notify me when it starts" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "This block no longer exists. Reload to see the latest week.",
@@ -460,6 +463,7 @@ describe("Week page", () => {
           byweekday: [1, 2, 3, 4, 5],
           start_time: "23:00",
           duration_minutes: 480,
+          notify: false,
         },
       },
       { method: "DELETE", body: null },

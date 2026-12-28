@@ -159,6 +159,10 @@
             "title": "Id",
             "type": "string"
           },
+          "notify": {
+            "title": "Notify",
+            "type": "boolean"
+          },
           "start_time": {
             "title": "Start Time",
             "type": "string"
@@ -174,6 +178,7 @@
           "byweekday",
           "start_time",
           "duration_minutes",
+          "notify",
           "created_at"
         ],
         "title": "BlockResponse",
@@ -276,6 +281,11 @@
             "minimum": 1.0,
             "title": "Duration Minutes",
             "type": "integer"
+          },
+          "notify": {
+            "default": true,
+            "title": "Notify",
+            "type": "boolean"
           },
           "start_time": {
             "format": "time",
@@ -1244,6 +1254,60 @@
           "refresh_token"
         ],
         "title": "LogoutRequest",
+        "type": "object"
+      },
+      "NotificationsResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "has_failed": {
+            "title": "Has Failed",
+            "type": "boolean"
+          },
+          "subscribe_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscribe Url"
+          },
+          "task_reminder_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Reminder Minutes"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "enabled",
+          "topic",
+          "subscribe_url",
+          "task_reminder_minutes",
+          "has_failed"
+        ],
+        "title": "NotificationsResponse",
         "type": "object"
       },
       "ProgressResponse": {
@@ -2297,6 +2361,17 @@
             ],
             "title": "Duration Minutes"
           },
+          "notify": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify"
+          },
           "start_time": {
             "anyOf": [
               {
@@ -2455,6 +2530,49 @@
           }
         },
         "title": "UpdateHabitRequest",
+        "type": "object"
+      },
+      "UpdateNotificationsRequest": {
+        "properties": {
+          "app_url": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^https?://[^/?#\\s]+/?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Url"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "task_reminder_minutes": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Reminder Minutes"
+          }
+        },
+        "title": "UpdateNotificationsRequest",
         "type": "object"
       },
       "UpdateRoutineItemRequest": {
@@ -4645,6 +4763,145 @@
         "summary": "Get Journal",
         "tags": [
           "journal"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "get_notifications_api_v1_notifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Notifications",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "patch": {
+        "operationId": "update_notifications_api_v1_notifications_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/test": {
+      "post": {
+        "operationId": "send_test_notification_api_v1_notifications_test_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Send Test Notification",
+        "tags": [
+          "notifications"
         ]
       }
     },

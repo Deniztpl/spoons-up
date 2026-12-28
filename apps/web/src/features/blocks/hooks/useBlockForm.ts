@@ -10,6 +10,7 @@ export type BlockDraft = {
   byweekday: number[];
   startTime: string;
   durationMinutes: number;
+  notify: boolean;
 };
 
 type NewBlockDefaults = {
@@ -73,6 +74,7 @@ export function useBlockForm({ onSaved }: { onSaved: () => void }) {
       byweekday: draft.byweekday,
       start_time: draft.startTime,
       duration_minutes: draft.durationMinutes,
+      notify: draft.notify,
     };
     await send(
       () => (block ? updateBlock(block.id, fields) : createBlock(fields)),
@@ -99,6 +101,7 @@ export function useBlockForm({ onSaved }: { onSaved: () => void }) {
         byweekday: [weekdayForDate(scheduledDate)],
         startTime,
         durationMinutes,
+        notify: true,
       }),
     openEdit: (block: Block) =>
       open({
@@ -107,6 +110,7 @@ export function useBlockForm({ onSaved }: { onSaved: () => void }) {
         byweekday: block.byweekday,
         startTime: block.start_time,
         durationMinutes: block.duration_minutes,
+        notify: block.notify,
       }),
     close: () => {
       if (!isSaving) {
@@ -127,6 +131,7 @@ export function useBlockForm({ onSaved }: { onSaved: () => void }) {
       ),
     setStartTime: (startTime: string) => change({ startTime }),
     setDurationMinutes: (durationMinutes: number) => change({ durationMinutes }),
+    setNotify: (notify: boolean) => change({ notify }),
     startDeleting: () => setIsConfirmingDelete(true),
     cancelDeleting: () => setIsConfirmingDelete(false),
     save,

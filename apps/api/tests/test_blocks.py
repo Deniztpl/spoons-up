@@ -48,6 +48,7 @@ def test_a_block_is_created_changed_and_deleted(client: TestClient) -> None:
         "byweekday": [1, 3, 5],
         "start_time": "09:00",
         "duration_minutes": 540,
+        "notify": True,
     }
 
     # One field alone leaves the rest; together they all change.
@@ -80,6 +81,7 @@ def test_a_block_is_created_changed_and_deleted(client: TestClient) -> None:
         ({"start_time": None}, "start_time"),
         ({"duration_minutes": 0}, "duration_minutes"),
         ({"duration_minutes": 1441}, "duration_minutes"),
+        ({"notify": None}, "notify"),
     ],
 )
 def test_an_invalid_block_is_rejected_on_create_and_update(

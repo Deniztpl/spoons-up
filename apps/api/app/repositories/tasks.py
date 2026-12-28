@@ -15,6 +15,14 @@ class StepSummary(NamedTuple):
     total: int
 
 
+class TimedTask(NamedTuple):
+    id: int
+    title: str
+    scheduled_date: date
+    start_time: time
+    end_time: time | None
+
+
 class TaskRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -149,6 +157,34 @@ class TaskRepository:
             )
         )
         return list(self.session.scalars(query))
+
+    def list_timed_pending(
+        self,
+        *,
+        user_id: int,
+        from_date: date,
+        to_date: date,
+    ) -> list[TimedTask]:
+        """Open tasks with a start time in a date range. Columns rather than tasks, so a title a
+        bulk write has just changed is read from the database, not from the session."""
+        query = (
+            self._select_visible_tasks_for_user(user_id=user_id)
+            .where(
+                Task.status == TaskStatus.PENDING.value,
+                Task.start_time.is_not(None),
+                Task.scheduled_date >= from_date,
+                Task.scheduled_date <= to_date,
+            )
+            .with_only_columns(
+                Task.id,
+                Task.title,
+                Task.scheduled_date,
+                Task.start_time,
+                Task.end_time,
+            )
+            .order_by(Task.scheduled_date, Task.start_time, Task.id)
+        )
+        return [TimedTask(*row) for row in self.session.execute(query)]
 
     def list_step_summaries(
         self,

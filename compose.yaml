@@ -14,6 +14,8 @@ x-api-service: &api-service
     CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     ACTIVE_USER_DAYS: ${ACTIVE_USER_DAYS:-30}
     REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+    NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+    NTFY_TOKEN: ${NTFY_TOKEN:-}
 
 services:
   db:
@@ -75,6 +77,8 @@ services:
       CRON_SECRET: ${CRON_SECRET:-local-compose-cron-secret-change-before-production}
       ACTIVE_USER_DAYS: ${ACTIVE_USER_DAYS:-30}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
     command: ["cron", "-f"]
     depends_on:
       migrate:

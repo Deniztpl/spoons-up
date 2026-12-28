@@ -2,6 +2,7 @@ from datetime import datetime, time
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Text,
     Time,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
@@ -47,6 +49,8 @@ class Block(Base):
     start_time: Mapped[time] = mapped_column(Time)
     # Past midnight the block runs on into the next day.
     duration_minutes: Mapped[int] = mapped_column(Integer)
+    # Whether its start sends a notification.
+    notify: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

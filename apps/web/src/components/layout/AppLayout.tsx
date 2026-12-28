@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { AuthActionResult } from "../../features/auth/AuthContext";
+import { NotificationsDialog } from "../../features/notifications/components/NotificationsDialog";
 import { CloseIcon } from "../ui/CloseIcon";
 import { AppHeader } from "./AppHeader";
 import { AppSidebar } from "./AppSidebar";
@@ -15,6 +16,7 @@ export function AppLayout({
   onLogout,
 }: AppLayoutProps) {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -72,6 +74,7 @@ export function AppLayout({
           isLoggingOut={isLoggingOut}
           logoutErrorId={logoutError ? "logout-error" : undefined}
           onOpenNavigation={() => setIsNavigationOpen(true)}
+          onOpenNotifications={() => setIsNotificationsOpen(true)}
           onLogout={() => void handleLogout()}
         />
 
@@ -87,6 +90,10 @@ export function AppLayout({
 
         <main className="flex min-w-0 flex-1 flex-col">{children}</main>
       </div>
+
+      {isNotificationsOpen ? (
+        <NotificationsDialog onClose={() => setIsNotificationsOpen(false)} />
+      ) : null}
 
       {isNavigationOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">

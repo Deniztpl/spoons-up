@@ -450,12 +450,15 @@ Fixed times such as sleep and office hours on the calendar, shown and never chec
 
 ## Slice 11 — Notifications
 
-46. `reminders` and `devices` migration, token registration
-47. Write a reminder on timed scheduled task create, update it when timing changes, and cancel it on time or schedule removal or delete
-48. Reminders for timed tasks the slice 3 job generated before this slice existed — backfill once, then generation writes them itself
-49. Scheduler — scan due reminders every minute, fan out to the user's tokens, prune invalid ones
-50. `apps/mobile`: Expo, the same generated client, push registration
-51. **Done when:** a task an hour out produces a notification on a real device
+Reminders on the phone for what has a time, through ntfy instead of the mobile app, device tokens and per-minute scheduler planned here before. `apps/mobile` is no longer needed for them; if it is built, it can take the delivery over from ntfy.
+
+- Migration: `notification_settings` and `reminders`, and `blocks.notify`, on by default
+- One mechanism for every kind of timed thing: `ReminderService.sync` works out the next 24 hours, compares them with what ntfy holds and sends the difference. It runs after each write that can change them and as the last step of the hourly job
+- `GET` and `PATCH /notifications` and `POST /notifications/test`; `NTFY_BASE_URL` and the optional `NTFY_TOKEN` in the environment
+- API tests cover the window's edges, local times across a clock change, renames, moves, checks, archiving and deletes, past reminders, a task planned too late for its lead, ntfy failing halfway, losing an answer and recovering, two syncs at once, ntfy being told before the response starts, a failed sync leaving the write intact, and the hourly job outliving any failure of its reminders
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: a bell in the header opens the notifications dialog with the switch, the steps for the phone, a test and the task reminder; the block form gets its switch
+- **Done when:** a task a few minutes out rings on the phone with the web client closed, moving it moves the reminder, checking it cancels it, and a bedtime block notifies at its start
 
 ---
 

@@ -10,6 +10,7 @@ nutrition.
 - **Goals** define weekly progress in hours.
 - **Tasks** turn goals into concrete scheduled work.
 - **Blocks** show fixed times such as sleep and office hours on the calendar.
+- **Notifications** reach the phone for everything with a time, through [ntfy](https://ntfy.sh).
 
 The current implementation focuses on the Goals & Habits domain. Development status
 and upcoming slices are tracked in

@@ -362,6 +362,7 @@ export function WeekPage({
           onWeekdayToggle={blockForm.toggleWeekday}
           onStartTimeChange={blockForm.setStartTime}
           onDurationChange={blockForm.setDurationMinutes}
+          onNotifyChange={blockForm.setNotify}
           onSubmit={() => void blockForm.save()}
           onClose={blockForm.close}
           onStartDeleting={blockForm.startDeleting}

@@ -3,11 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Response, status
 
 from app.api.deps.auth import CurrentUserDependency
+from app.api.deps.reminders import SYNC_REMINDERS
 from app.api.deps.services import BlockServiceDependency
 from app.schemas.blocks import BlockResponse, CreateBlockRequest, UpdateBlockRequest
 from app.schemas.errors import ErrorResponse, ValidationErrorResponse
 
-router = APIRouter(prefix="/blocks", tags=["blocks"])
+router = APIRouter(prefix="/blocks", tags=["blocks"], dependencies=[SYNC_REMINDERS])
 
 READ_RESPONSES = {
     401: {"model": ErrorResponse},

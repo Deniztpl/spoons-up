@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Response, status
 
 from app.api.deps.auth import CurrentUserDependency
+from app.api.deps.reminders import SYNC_REMINDERS
 from app.api.deps.services import AreaServiceDependency
 from app.schemas.areas import (
     ArchiveAreaRequest,
@@ -13,7 +14,7 @@ from app.schemas.areas import (
 )
 from app.schemas.errors import ErrorResponse, ValidationErrorResponse
 
-router = APIRouter(prefix="/areas", tags=["areas"])
+router = APIRouter(prefix="/areas", tags=["areas"], dependencies=[SYNC_REMINDERS])
 
 READ_RESPONSES = {
     401: {"model": ErrorResponse},

@@ -1,6 +1,6 @@
 from collections.abc import Generator
 from datetime import UTC, datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 from fastapi.testclient import TestClient
@@ -125,18 +125,28 @@ def test_operational_routes_are_excluded_from_openapi() -> None:
     assert "/internal/jobs/hourly" not in paths
 
 
-def test_hourly_orchestration_runs_both_steps_with_one_timestamp(
+def test_hourly_orchestration_runs_every_step_with_one_timestamp(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     session = Mock(spec=Session)
     observed_at = datetime(2026, 10, 2, 12, tzinfo=UTC)
     generate_tasks = Mock(return_value=2)
     freeze_results = Mock(return_value=1)
+    sync_reminders = Mock(return_value=3)
+    steps = Mock()
+    steps.attach_mock(generate_tasks, "generate_tasks")
+    steps.attach_mock(freeze_results, "freeze_results")
+    steps.attach_mock(sync_reminders, "sync_reminders")
     monkeypatch.setattr(daily_job_module, "run_daily_task_generation", generate_tasks)
     monkeypatch.setattr(daily_job_module, "run_results_freeze", freeze_results)
+    monkeypatch.setattr(daily_job_module, "run_reminder_sync", sync_reminders)
 
     result = daily_job_module.run_hourly_job(session, now=observed_at)
 
-    assert result == HourlyJobResult(processed_users=2, frozen_users=1)
-    generate_tasks.assert_called_once_with(session, now=observed_at)
-    freeze_results.assert_called_once_with(session, now=observed_at)
+    assert result == HourlyJobResult(processed_users=2, frozen_users=1, notified_users=3)
+    # Reminders come last, so the tasks generated in the same run are among them.
+    assert steps.mock_calls == [
+        call.generate_tasks(session, now=observed_at),
+        call.freeze_results(session, now=observed_at),
+        call.sync_reminders(session, now=observed_at),
+    ]

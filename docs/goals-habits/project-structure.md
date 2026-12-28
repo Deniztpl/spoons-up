@@ -144,6 +144,9 @@ apps/web/src/
 - Block writes, the block form and its hook belong to `features/blocks`; drawing
   the blocks on the calendar belongs to `features/week`, which reads them with
   the week.
+- The notifications dialog, its API calls and its hook belong to
+  `features/notifications`. `AppLayout` opens it from the header's bell, the one
+  place where the layout renders a feature.
 - `WeekdayPicker` and `TimeRangeFields` in `components/ui/` are shared by the
   forms of what repeats at a fixed time.
 - `ModalDialog` in `components/ui/` is the shared modal shell: backdrop, focus

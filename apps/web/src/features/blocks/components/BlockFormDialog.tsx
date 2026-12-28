@@ -16,6 +16,7 @@ type BlockFormDialogProps = {
   onWeekdayToggle: (weekday: number) => void;
   onStartTimeChange: (startTime: string) => void;
   onDurationChange: (durationMinutes: number) => void;
+  onNotifyChange: (notify: boolean) => void;
   onSubmit: () => void;
   onClose: () => void;
   onStartDeleting: () => void;
@@ -26,7 +27,7 @@ type BlockFormDialogProps = {
 const fieldLabelClassName =
   "text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-soft";
 
-// A block's title, its weekdays and its time. There is nothing to plan or check.
+// A block's title, weekdays and time, and whether its start notifies. Nothing to plan or check.
 export function BlockFormDialog({
   draft,
   error,
@@ -36,6 +37,7 @@ export function BlockFormDialog({
   onWeekdayToggle,
   onStartTimeChange,
   onDurationChange,
+  onNotifyChange,
   onSubmit,
   onClose,
   onStartDeleting,
@@ -102,6 +104,16 @@ export function BlockFormDialog({
           onStartTimeChange={onStartTimeChange}
           onDurationChange={onDurationChange}
         />
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-[9px] border border-ink/14 bg-card px-3 py-2.5">
+          <input
+            type="checkbox"
+            checked={draft.notify}
+            className="size-4 accent-accent"
+            onChange={(event) => onNotifyChange(event.target.checked)}
+          />
+          <span className="text-[13px] font-medium text-ink">Notify me when it starts</span>
+        </label>
 
         {error ? (
           <p role="alert" className="text-[13px] text-danger">

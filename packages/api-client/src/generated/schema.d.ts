@@ -303,6 +303,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Notifications */
+        get: operations["get_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Notifications */
+        patch: operations["update_notifications_api_v1_notifications_patch"];
+        trace?: never;
+    };
+    "/api/v1/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Test Notification */
+        post: operations["send_test_notification_api_v1_notifications_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/progress": {
         parameters: {
             query?: never;
@@ -610,6 +645,8 @@ export interface components {
             duration_minutes: number;
             /** Id */
             id: string;
+            /** Notify */
+            notify: boolean;
             /** Start Time */
             start_time: string;
             /** Title */
@@ -657,6 +694,11 @@ export interface components {
             byweekday: number[];
             /** Duration Minutes */
             duration_minutes: number;
+            /**
+             * Notify
+             * @default true
+             */
+            notify: boolean;
             /**
              * Start Time
              * Format: time
@@ -962,6 +1004,19 @@ export interface components {
         LogoutRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** NotificationsResponse */
+        NotificationsResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Has Failed */
+            has_failed: boolean;
+            /** Subscribe Url */
+            subscribe_url: string | null;
+            /** Task Reminder Minutes */
+            task_reminder_minutes: number | null;
+            /** Topic */
+            topic: string | null;
         };
         /** ProgressResponse */
         ProgressResponse: {
@@ -1301,6 +1356,8 @@ export interface components {
             byweekday?: number[] | null;
             /** Duration Minutes */
             duration_minutes?: number | null;
+            /** Notify */
+            notify?: boolean | null;
             /** Start Time */
             start_time?: string | null;
             /** Title */
@@ -1331,6 +1388,15 @@ export interface components {
             mode?: components["schemas"]["HabitMode"] | null;
             /** Title */
             title?: string | null;
+        };
+        /** UpdateNotificationsRequest */
+        UpdateNotificationsRequest: {
+            /** App Url */
+            app_url?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Task Reminder Minutes */
+            task_reminder_minutes?: number | null;
         };
         /** UpdateRoutineItemRequest */
         UpdateRoutineItemRequest: {
@@ -2769,6 +2835,122 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_notifications_api_v1_notifications_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    send_test_notification_api_v1_notifications_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

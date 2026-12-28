@@ -6,6 +6,7 @@ type AppHeaderProps = {
   isLoggingOut: boolean;
   logoutErrorId?: string;
   onOpenNavigation: () => void;
+  onOpenNotifications: () => void;
   onLogout: () => void;
 };
 
@@ -22,12 +23,27 @@ function MenuIcon() {
   );
 }
 
+function BellIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px]" fill="none">
+      <path
+        d="M6 10a6 6 0 0 1 12 0c0 4.4 1.6 5.9 2 6.5H4c.4-.6 2-2.1 2-6.5ZM9.8 19.5a2.4 2.4 0 0 0 4.4 0"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.7"
+      />
+    </svg>
+  );
+}
+
 export function AppHeader({
   menuButtonRef,
   isNavigationOpen,
   isLoggingOut,
   logoutErrorId,
   onOpenNavigation,
+  onOpenNotifications,
   onLogout,
 }: AppHeaderProps) {
   return (
@@ -56,7 +72,7 @@ export function AppHeader({
         <select
           aria-label="Domain"
           defaultValue="goals-and-habits"
-          className="w-[148px] truncate rounded-[9px] border border-ink/14 bg-card px-3 py-2 text-[13px] font-medium text-ink outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/15 sm:w-[190px]"
+          className="w-[148px] max-w-full truncate rounded-[9px] border border-ink/14 bg-card px-3 py-2 text-[13px] font-medium text-ink outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/15 sm:w-[190px]"
         >
           <option value="goals-and-habits">Goals &amp; Habits</option>
           <option value="nutrition" disabled>
@@ -68,7 +84,16 @@ export function AppHeader({
         </select>
       </label>
 
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          aria-label="Notifications"
+          aria-haspopup="dialog"
+          className="grid size-9 place-items-center rounded-[9px] border border-ink/14 bg-card text-ink-soft transition hover:border-ink/25 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={onOpenNotifications}
+        >
+          <BellIcon />
+        </button>
         <button
           type="button"
           disabled={isLoggingOut}

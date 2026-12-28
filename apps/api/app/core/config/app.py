@@ -8,6 +8,10 @@ class AppSettings(BaseSettings):
     cors_origins: str = ""
     active_user_days: int = Field(default=30, ge=1)
     registration_enabled: bool = True
+    ntfy_base_url: str = Field(default="https://ntfy.sh", pattern=r"^https?://[^/]+/?$")
+    # Optional: the access token of an ntfy account with a paid plan, whose own message limit then
+    # applies, or of a user on a self-hosted server.
+    ntfy_token: SecretStr = SecretStr("")
 
     model_config = SettingsConfigDict(
         env_file=".env",
