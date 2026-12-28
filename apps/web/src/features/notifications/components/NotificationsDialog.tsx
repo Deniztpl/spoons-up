@@ -43,7 +43,9 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
           <h2 id={headingId} className="text-lg font-semibold">
             Notifications
           </h2>
-          <p className="text-[13px] text-ink-soft">Before a timed task, and when a block starts.</p>
+          <p className="text-[13px] text-ink-soft">
+            Before a timed task, and when a block or a meal starts.
+          </p>
         </div>
         <button
           ref={closeButtonRef}
@@ -116,8 +118,9 @@ export function NotificationsDialog({ onClose }: { onClose: () => void }) {
               </span>
             </Step>
             <Step number={3}>
-              In the ntfy settings, turn on “Keep alerting for highest priority” to have them ring
-              until you dismiss them. If they come late, enable instant delivery for the topic.
+              In the ntfy settings, turn on “Keep alerting for highest priority” to have tasks and
+              blocks ring until you dismiss them. If notifications come late, enable instant
+              delivery for the topic.
             </Step>
           </ol>
 

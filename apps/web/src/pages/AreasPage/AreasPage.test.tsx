@@ -113,6 +113,19 @@ describe("Areas page", () => {
     );
   });
 
+  it("leads to the pages of the domain chosen in the header", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Domain" }), "nutrition");
+
+    const pages = screen.getByRole("navigation", { name: "Nutrition pages" });
+    expect(within(pages).getByRole("link", { name: "Meals" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("renders domain selection, page navigation, and area management in main", async () => {
     renderPage();
 
@@ -120,9 +133,7 @@ describe("Areas page", () => {
     expect(screen.getByText("Spoons Up")).toBeInTheDocument();
     const domainSelect = screen.getByRole("combobox", { name: "Domain" });
     expect(domainSelect).toHaveValue("goals-and-habits");
-    expect(
-      screen.getByRole("option", { name: "Nutrition — Coming soon" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Nutrition" })).toBeEnabled();
     expect(
       screen.getByRole("option", { name: "Fitness — Coming soon" }),
     ).toBeDisabled();

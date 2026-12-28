@@ -17,13 +17,26 @@ from app.core.config.app import settings
 from app.core.ntfy import NtfyError
 from app.jobs import daily as daily_job_module
 from app.main import app
-from app.models import Area, Block, Goal, NotificationSettings, Reminder, Task, TaskStatus, User
+from app.models import (
+    Area,
+    Block,
+    Goal,
+    Meal,
+    MealEntry,
+    NotificationSettings,
+    Reminder,
+    Task,
+    TaskStatus,
+    User,
+)
 from app.repositories.blocks import BlockRepository
+from app.repositories.meals import MealRepository
 from app.repositories.notifications import NotificationRepository
 from app.repositories.tasks import TaskRepository
 from app.repositories.users import UserRepository
 from app.services import areas as areas_module
 from app.services import goals as goals_module
+from app.services import meals as meals_module
 from app.services import reminders as reminders_module
 from app.services import tasks as tasks_module
 from app.services.reminders import ReminderService
@@ -579,6 +592,54 @@ def test_tasks_of_an_archived_area_and_of_other_users_send_nothing(
     assert ntfy.published == []
 
 
+def test_meals_notify_until_they_are_eaten_and_open_their_own_day(
+    client: TestClient,
+    db_session: Session,
+    ntfy: FakeNtfy,
+) -> None:
+    register(client, "reminder-meals@example.com")
+    with db_session.begin():
+        user = get_user(db_session, "reminder-meals@example.com")
+        add_settings(db_session, user, app_url="https://app.example")
+        dinner = build_meal(user, "Dinner", EVERY_DAY, time(19, 30))
+        eaten = build_meal(user, "Early dinner", [4], time(18))
+        db_session.add_all(
+            [
+                dinner,
+                eaten,
+                build_meal(user, "Silent", EVERY_DAY, time(20), notify=False),
+                # Hidden from Week, which says nothing about its notification.
+                build_meal(user, "Snack", [5], time(11), show_on_calendar=False),
+                build_meal(user, "Other day", [6], time(11)),
+            ]
+        )
+        db_session.flush()
+        db_session.add(MealEntry(meal_id=eaten.id, date=TODAY))
+        # Yesterday's entry does not silence today's meal.
+        db_session.add(MealEntry(meal_id=dinner.id, date=TODAY - timedelta(days=1)))
+        dinner_id = dinner.id
+
+    sync(db_session, ntfy, user)
+
+    first, snack = ntfy.published
+    assert first == Message(
+        topic="spoons-up-1",
+        title="Dinner",
+        message="Now · 19:30–20:00",
+        # High, so it is delivered at once, but not the priority that can ring on.
+        priority=4,
+        click="https://app.example/nutrition?date=2026-09-24",
+        sequence_id=f"meal-{dinner_id}-20260924163000-0",
+        deliver_at=datetime(2026, 9, 24, 16, 30, tzinfo=UTC),
+    )
+    assert (snack.title, snack.click) == ("Snack", "https://app.example/nutrition?date=2026-09-25")
+
+    with db_session.begin():
+        db_session.add(MealEntry(meal_id=dinner_id, date=TODAY))
+    sync(db_session, ntfy, user)
+    assert ntfy.cancelled == [f"meal-{dinner_id}-20260924163000-0"]
+
+
 def test_a_write_syncs_its_reminders_before_it_answers(
     client: TestClient,
     db_session: Session,
@@ -634,6 +695,25 @@ def test_a_write_syncs_its_reminders_before_it_answers(
     assert held_titles(ntfy) == []
     client.patch(f"/api/v1/blocks/{block['id']}", json={"notify": True}, headers=headers)
     client.delete(f"/api/v1/blocks/{block['id']}", headers=headers)
+    assert held_titles(ntfy) == []
+
+    meal = post(
+        client,
+        headers,
+        "meals",
+        {"title": "Dinner", "byweekday": [4], "start_time": "19:30", "duration_minutes": 30},
+    )
+    assert held_titles(ntfy) == [("Dinner", "Now · 19:30–20:00")]
+    post(client, headers, f"meals/{meal['id']}/check", {"date": "2026-09-24"})
+    assert held_titles(ntfy) == []
+    client.delete(
+        f"/api/v1/meals/{meal['id']}/check",
+        params={"date": "2026-09-24"},
+        headers=headers,
+    )
+    client.patch(f"/api/v1/meals/{meal['id']}", json={"start_time": "20:00"}, headers=headers)
+    assert held_titles(ntfy) == [("Dinner", "Now · 20:00–20:30")]
+    client.delete(f"/api/v1/meals/{meal['id']}", headers=headers)
     assert held_titles(ntfy) == []
 
 
@@ -804,6 +884,7 @@ def sync(
         UserRepository(db_session),
         TaskRepository(db_session),
         BlockRepository(db_session),
+        MealRepository(db_session),
         ntfy,  # type: ignore[arg-type]
     ).sync(user_id=user_id, now=now, is_after_write=is_after_write)
 
@@ -814,7 +895,7 @@ def freeze_time(monkeypatch: pytest.MonkeyPatch) -> None:
         def now(cls, tz=None):  # type: ignore[no-untyped-def]
             return NOW if tz is None else NOW.astimezone(tz)
 
-    for module in (areas_module, goals_module, reminders_module, tasks_module):
+    for module in (areas_module, goals_module, meals_module, reminders_module, tasks_module):
         monkeypatch.setattr(module, "datetime", FixedDateTime)
 
 
@@ -930,4 +1011,25 @@ def build_block(
         start_time=start_time,
         duration_minutes=duration_minutes,
         notify=notify,
+    )
+
+
+def build_meal(
+    user: User,
+    title: str,
+    byweekday: list[int],
+    start_time: time,
+    *,
+    show_on_calendar: bool = True,
+    notify: bool = True,
+) -> Meal:
+    return Meal(
+        user_id=user.id,
+        title=title,
+        byweekday=byweekday,
+        start_time=start_time,
+        duration_minutes=30,
+        show_on_calendar=show_on_calendar,
+        notify=notify,
+        created_on=date(2026, 9, 1),
     )

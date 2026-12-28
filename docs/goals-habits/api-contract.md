@@ -1076,6 +1076,7 @@ Any date inside these three weeks works — the server resolves it to `period_st
 ```json
 {
   "period_start": "2026-09-14",
+  "today": "2026-09-14",
   "days": [
     {
       "date": "2026-09-14",
@@ -1083,9 +1084,12 @@ Any date inside these three weeks works — the server resolves it to `period_st
       "blocks": [
         { "block_id": "9", "title": "Sleep", "start_time": "00:00", "duration_minutes": 450 },
         { "block_id": "9", "title": "Sleep", "start_time": "23:30", "duration_minutes": 30 }
+      ],
+      "meals": [
+        { "meal_id": "4", "title": "Lunch", "start_time": "12:30", "duration_minutes": 30, "eaten": true }
       ]
     },
-    { "date": "2026-09-15", "tasks": [], "blocks": [ ... ] }
+    { "date": "2026-09-15", "tasks": [], "blocks": [ ... ], "meals": [ ... ] }
   ],
   "later_tasks": {
     "count": 2,
@@ -1098,9 +1102,11 @@ Any date inside these three weeks works — the server resolves it to `period_st
 }
 ```
 
-`days` always holds seven entries in order, so the client draws columns without knowing `week_start_day`. Task objects are the same shape as in `/today`.
+`days` always holds seven entries in order, so the client draws columns without knowing `week_start_day`. Task objects are the same shape as in `/today`. `today` is the user's date at the time of the read: earlier days have elapsed, and a later day's meals cannot be checked yet.
 
 A day's `blocks` are the parts of the user's blocks that fall on it, ordered by `start_time`. The server cuts a block at midnight, so a block that runs past it has one part on the day it starts and one from `00:00` on the next day, and the first day of the week carries the end of a block that began the day before the shown week. The top-level `blocks` holds the block objects themselves, which the client opens in the block form.
+
+A day's `meals` are the meals it asks for that have `show_on_calendar`, ordered by `start_time`. They are checked with `POST` and `DELETE /meals/{id}/check`; see the [Nutrition contract](../nutrition/api-contract.md).
 
 `goals` feeds the hours panel for the shown week: one entry per goal with a `weekly_target` in an active area, ordered by area and then goal creation, as on the Areas screen. All three values are hours (see **Durations**):
 
@@ -1120,7 +1126,7 @@ Week's direct edits use the task endpoints: a move or resize is `PATCH /tasks/{i
 
 Tasks with a null `scheduled_date` are absent. A Journal item put after the third week by its due date or a planning action participates in `later_tasks` like any other manually placed task. A top-level item with steps is not selectable from the Journal planning component; its open steps are selected individually.
 
-Habits are not in this response — the calendar shows scheduled work and blocks only.
+Habits are not in this response — the calendar shows scheduled work, blocks and meals only.
 
 | Error | When |
 |---|---|
@@ -1212,7 +1218,7 @@ Closed weeks are snapshotted by the scheduled job at the week turn in the user's
 
 ### Notifications
 
-Phone notifications through ntfy. There are no reminder endpoints: reminders follow the tasks and blocks, and every write to areas, goals, rules, tasks and blocks updates what ntfy holds before it answers.
+Phone notifications through ntfy. There are no reminder endpoints: reminders follow the tasks, blocks and meals, and every write to areas, goals, rules, tasks, blocks and meals updates what ntfy holds before it answers.
 
 A notifications object:
 

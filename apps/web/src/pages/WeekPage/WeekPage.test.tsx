@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WeekPage } from "./WeekPage";
 
@@ -60,6 +60,7 @@ function weekResponse(start = "2026-09-21") {
 
   return {
     period_start: dates[0],
+    today: "2026-09-24",
     days: dates.map((date) => ({
       date,
       tasks:
@@ -67,6 +68,7 @@ function weekResponse(start = "2026-09-21") {
           ? [task("41", "Plan sprint", date), task("42", "Call dentist", date, null)]
           : [],
       blocks: [] as Array<Record<string, unknown>>,
+      meals: [] as Array<Record<string, unknown>>,
     })),
     later_tasks: {
       count: 2,
@@ -106,23 +108,9 @@ function weekWithSleep(title = "Sleep") {
   };
 }
 
-function todayResponse() {
-  return {
-    date: "2026-09-24",
-    week_start: "2026-09-21",
-    week_end: "2026-09-27",
-    daily_habits: [],
-    weekly_habits: [],
-    tasks: [],
-  };
-}
-
 function defaultFetch() {
   return vi.fn(async (request: Request) => {
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/api/v1/today") {
-      return Response.json(todayResponse());
-    }
     if (request.method === "GET" && url.pathname === "/api/v1/week") {
       const start = url.searchParams.get("start");
       return Response.json(weekResponse(start ? mondayOf(start) : "2026-09-21"));
@@ -156,6 +144,91 @@ function patchBodies(fetchMock: ReturnType<typeof vi.fn>, path: string) {
   );
 }
 
+// The week with a lunch on each day, checked off and refused the way the server does it.
+function stubLunches(changes: Record<string, unknown> = {}) {
+  const eaten = new Set<string>();
+  const writes: string[] = [];
+  // Answers for the next writes, in place of what they would do.
+  const answers: Array<Response | Promise<Response>> = [];
+  let today = "2026-09-24";
+  let readCount = 0;
+  let reads = Promise.resolve();
+  const fetchMock = defaultFetch();
+  const answerOther = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/v1/week") {
+      readCount += 1;
+      const start = url.searchParams.get("start");
+      const response = weekResponse(mondayOf(start ?? today));
+      const body = {
+        ...response,
+        today,
+        days: response.days.map((day) => ({
+          ...day,
+          meals: [
+            {
+              meal_id: "4",
+              title: "Lunch",
+              start_time: "09:30",
+              duration_minutes: 30,
+              eaten: eaten.has(day.date),
+              ...changes,
+            },
+          ],
+        })),
+      };
+      await reads;
+      return Response.json(body);
+    }
+    if (url.pathname === "/api/v1/meals/4/check") {
+      const isCheck = request.method === "POST";
+      const date = isCheck
+        ? ((await request.json()) as { date: string }).date
+        : url.searchParams.get("date")!;
+      writes.push(`${request.method} ${date}`);
+      const answer = answers.shift();
+      if (answer) return answer;
+      if (isCheck) eaten.add(date);
+      else eaten.delete(date);
+      return isCheck
+        ? Response.json({ meal_id: "4", date, eaten_at: `${date}T09:30:00Z` }, { status: 201 })
+        : new Response(null, { status: 204 });
+    }
+    return answerOther(request);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return {
+    eaten,
+    writes,
+    answers,
+    reads: () => readCount,
+    setToday: (date: string) => (today = date),
+    // The reads made from now on wait until the returned function is called.
+    holdReads: () => {
+      let release = () => {};
+      reads = new Promise((resolve) => (release = resolve));
+      return () => release();
+    },
+  };
+}
+
+function alreadyChecked() {
+  return Response.json(
+    { code: "already_checked", message: "Meal is already checked for this day" },
+    { status: 409 },
+  );
+}
+
+function setDeviceDate(date: string) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${date}T08:00:00`) });
+}
+
+// The page is looked at again, as when a phone is unlocked in the morning.
+function returnToPage() {
+  fireEvent(document, new Event("visibilitychange"));
+}
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/week"]}>
@@ -170,13 +243,14 @@ describe("Week page", () => {
     localStorage.clear();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("splits each goal's hours into done, planned and not planned, and remembers a closed panel", async () => {
     let checked = false;
     const fetchMock = vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json({
           ...weekResponse(),
@@ -433,7 +507,7 @@ describe("Week page", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: "Notify me when it starts" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "This block no longer exists. Reload to see the latest week.",
+      "This block no longer exists. Reload to see the latest.",
     );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -468,6 +542,229 @@ describe("Week page", () => {
       },
       { method: "DELETE", body: null },
     ]);
+  });
+
+  it("checks meals off on the calendar once their day has come", async () => {
+    const api = stubLunches();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    // Monday to Sunday on the calendar, then today on the phone's day list.
+    const lunches = screen.getAllByRole("checkbox", { name: "Lunch, 09:30" });
+    expect(lunches.map((lunch) => (lunch as HTMLInputElement).disabled)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // It shares the column with the overlapping 09:00 task instead of covering it.
+    expect(lunches[3]!.closest("label")).toHaveStyle({ width: "calc(50% - 5px)" });
+    expect(lunches[2]!.closest("label")).toHaveStyle({ width: "calc(100% - 5px)" });
+
+    await user.click(lunches[3]!);
+    await waitFor(() => expect(lunches[3]).toBeChecked());
+    expect(lunches[7]).toBeChecked();
+    expect(lunches[2]).not.toBeChecked();
+    await waitFor(() => expect(lunches[7]).toBeEnabled());
+    await user.click(lunches[7]!);
+    await waitFor(() => expect(lunches[3]).not.toBeChecked());
+    expect(api.writes).toEqual(["POST 2026-09-24", "DELETE 2026-09-24"]);
+
+    // Refused because it was checked elsewhere: the week is read again and shows it.
+    api.answers.push(alreadyChecked());
+    api.eaten.add("2026-09-23");
+    await user.click(lunches[2]!);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Meal is already checked for this day",
+    );
+    await waitFor(() => expect(lunches[2]).toBeChecked());
+
+    // The phone's list follows the same rule on the day it shows.
+    await user.click(screen.getByRole("button", { name: "Friday, September 25" }));
+    const phoneList = screen.getByRole("list", { name: "Meals for 2026-09-25" });
+    expect(within(phoneList).getByRole("checkbox", { name: "Lunch, 09:30" })).toBeDisabled();
+  });
+
+  it("puts a short meal beside what starts right after it", async () => {
+    // Plan sprint starts at 09:00.
+    stubLunches({ start_time: "08:55", duration_minutes: 5 });
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    const [lunch] = screen.getAllByRole("checkbox", { name: "Lunch, 08:55" }).slice(3);
+
+    expect(lunch!.closest("label")).toHaveStyle({ width: "calc(50% - 5px)" });
+  });
+
+  it("keeps a meal's check when an older read of the week arrives after it", async () => {
+    const api = stubLunches();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+    const lunch = screen.getAllByRole("checkbox", { name: "Lunch, 09:30" })[3]!;
+
+    // Read before the check, answered after it.
+    const release = api.holdReads();
+    returnToPage();
+    await waitFor(() => expect(api.reads()).toBe(2));
+    api.holdReads();
+    await user.click(lunch);
+    await waitFor(() => expect(lunch).toBeChecked());
+    await act(async () => release());
+
+    expect(lunch).toBeChecked();
+  });
+
+  it("still opens the next week when a meal's answer arrives while it is read", async () => {
+    const api = stubLunches();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    let answer: (response: Response) => void = () => {};
+    api.answers.push(new Promise<Response>((resolve) => (answer = resolve)));
+    await user.click(screen.getAllByRole("checkbox", { name: "Lunch, 09:30" })[3]!);
+    const release = api.holdReads();
+    const nextWeek = screen.getByRole("button", { name: "Next week" });
+    await user.click(nextWeek);
+    // The week is read again after the check, in place of the read under way.
+    answer(alreadyChecked());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Meal is already checked for this day",
+    );
+    await waitFor(() => expect(api.reads()).toBe(3));
+    release();
+
+    expect(await screen.findByText("Sep 28 – Oct 4")).toBeInTheDocument();
+    await waitFor(() => expect(nextWeek).toBeEnabled());
+  });
+
+  it("follows today when it is looked at again, and says nothing when that fails", async () => {
+    const api = stubLunches();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+    const friday = screen.getAllByRole("checkbox", { name: "Lunch, 09:30" })[4]!;
+    expect(friday).toBeDisabled();
+
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    await act(async () => returnToPage());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    api.setToday("2026-09-25");
+    returnToPage();
+    await waitFor(() => expect(friday).toBeEnabled());
+    // The phone's list does too, as long as no day was picked.
+    expect(screen.getByRole("heading", { name: "Friday, September 25" })).toBeInTheDocument();
+  });
+
+  it("takes yesterday's calendar away on a new morning until today is read", async () => {
+    setDeviceDate("2026-09-24");
+    const api = stubLunches();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    setDeviceDate("2026-09-25");
+    api.setToday("2026-09-25");
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    returnToPage();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't reach Spoons Up.");
+
+    fireEvent(window, new Event("online"));
+    expect(await screen.findByRole("heading", { name: "Friday, September 25" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("stays on the week it shows when that becomes the current one", async () => {
+    const api = stubLunches();
+    // A Sunday.
+    api.setToday("2026-09-27");
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+    const nextWeek = screen.getByRole("button", { name: "Next week" });
+    await user.click(nextWeek);
+    expect(await screen.findByText("Sep 28 – Oct 4")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous week" })).toBeEnabled();
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    await act(async () => returnToPage());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    api.setToday("2026-09-28");
+    returnToPage();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Previous week" })).toBeDisabled(),
+    );
+    const [monday] = screen.getAllByRole("checkbox", { name: "Lunch, 09:30" });
+    await user.click(monday!);
+    await waitFor(() => expect(api.reads()).toBe(4));
+    await waitFor(() => expect(monday).toBeChecked());
+    expect(screen.getByText("Sep 28 – Oct 4")).toBeInTheDocument();
+
+    await user.click(nextWeek);
+    expect(await screen.findByText("Oct 5 – 11")).toBeInTheDocument();
+  });
+
+  it("says when a week does not open, whichever read was the last to ask for it", async () => {
+    const api = stubLunches();
+    const user = userEvent.setup();
+    // The first read never answers, and the one on return fails.
+    api.holdReads();
+    renderPage();
+    await waitFor(() => expect(api.reads()).toBe(1));
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    returnToPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't reach Spoons Up.");
+    api.holdReads()();
+    returnToPage();
+    await screen.findByText("Sep 21 – 27");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // The same for the next week, and a later check then stays on this one.
+    const release = api.holdReads();
+    const nextWeek = screen.getByRole("button", { name: "Next week" });
+    await user.click(nextWeek);
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    returnToPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't reach Spoons Up.");
+    expect(nextWeek).toBeEnabled();
+    release();
+    const lunch = screen.getAllByRole("checkbox", { name: "Lunch, 09:30" })[3]!;
+    const readsBefore = api.reads();
+    await user.click(lunch);
+    await waitFor(() => expect(api.reads()).toBe(readsBefore + 1));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.getByText("Sep 21 – 27")).toBeInTheDocument();
+  });
+
+  it("keeps moved and deleted tasks as shown when a read lands before they are saved", async () => {
+    const fetchMock = defaultFetch();
+    const answerOther = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((request: Request) =>
+      // No save is ever answered.
+      request.method === "GET" ? answerOther(request) : new Promise<Response>(() => {}),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    const card = screen.getAllByText("Plan sprint")[0]!.closest("article")!;
+    drag(card, screen.getByRole("button", { name: "Add a task on 2026-09-25" }), { toY: 640 });
+    await user.click(screen.getAllByRole("button", { name: /^Call dentist/ })[0]!);
+    await user.keyboard("{Delete}");
+    await user.click(screen.getByRole("button", { name: "Delete task" }));
+    await act(async () => returnToPage());
+
+    expect(
+      screen.getByRole("button", { name: "Plan sprint, 10:00 to 11:00, 1 hour" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Call dentist")).not.toBeInTheDocument();
   });
 
   it("lets go of the selected task when a block is opened", async () => {
@@ -523,9 +820,6 @@ describe("Week page", () => {
       "fetch",
       vi.fn(async (request: Request) => {
         const url = new URL(request.url);
-        if (request.method === "GET" && url.pathname === "/api/v1/today") {
-          return Response.json(todayResponse());
-        }
         if (request.method === "GET" && url.pathname === "/api/v1/week") {
           return Response.json({
             ...weekResponse(),
@@ -596,9 +890,6 @@ describe("Week page", () => {
     const fetchMock = defaultFetch();
     fetchMock.mockImplementation(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(
           planned ? weekWith("2026-09-25", [task("60", "Buy a gift", "2026-09-25", "09:30")]) : weekResponse(),
@@ -663,9 +954,6 @@ describe("Week page", () => {
     const fetchMock = defaultFetch();
     fetchMock.mockImplementation(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(
           weekWith("2026-09-24", finished ? [{ ...item, status: "DONE" }] : [item, step]),
@@ -702,9 +990,6 @@ describe("Week page", () => {
     const fetchMock = defaultFetch();
     fetchMock.mockImplementation(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(
           weekWith("2026-09-22", [
@@ -762,9 +1047,6 @@ describe("Week page", () => {
   it("opens a later task in the shared form to delete it", async () => {
     const fetchMock = vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(weekResponse());
       }
@@ -804,9 +1086,6 @@ describe("Week page", () => {
       const url = new URL(request.url);
       if (request.method === "PATCH" && url.pathname === "/api/v1/tasks/41") {
         return Response.json(task("41", "Plan sprint", "2026-09-24"));
-      }
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
       }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(weekResponse());
@@ -853,9 +1132,6 @@ describe("Week page", () => {
             );
         });
       }
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(weekResponse());
       }
@@ -891,9 +1167,6 @@ describe("Week page", () => {
       "fetch",
       vi.fn(async (request: Request) => {
         const url = new URL(request.url);
-        if (url.pathname === "/api/v1/today") {
-          return Response.json(todayResponse());
-        }
         if (url.pathname === "/api/v1/week") {
           const response = weekResponse();
           return Response.json({
@@ -988,9 +1261,6 @@ describe("Week page", () => {
     };
     const fetchMock = vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         return Response.json(weekWith("2026-09-24", [goalTask, step]));
       }
@@ -1059,9 +1329,6 @@ describe("Week page", () => {
     const fetchMock = defaultFetch();
     fetchMock.mockImplementation(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         const response = weekResponse();
         return Response.json(
@@ -1120,9 +1387,6 @@ describe("Week page", () => {
     };
     const fetchMock = vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         const response = weekWith("2026-09-24", [repeating]);
         return Response.json({
@@ -1164,6 +1428,7 @@ describe("Week page", () => {
     drag(card(), friday, { toY: 640 });
     let dialog = screen.getByRole("dialog", { name: "Change “Deep work”?" });
     expect(within(dialog).getByRole("button", { name: "Only this task" })).toHaveFocus();
+    await act(async () => returnToPage());
     expect(screen.getAllByRole("button", { name: /^Deep work, 10:00 to 11:00/ }).length).toBeGreaterThan(0);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -1232,9 +1497,6 @@ describe("Week page", () => {
     let hasTask = true;
     const fetchMock = vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/api/v1/today") {
-        return Response.json(todayResponse());
-      }
       if (request.method === "GET" && url.pathname === "/api/v1/week") {
         const response = weekResponse();
         if (!hasTask) {

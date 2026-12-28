@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 from app.core.ntfy import NtfyClient, NtfyError
 from app.models import NotificationSettings, Reminder
 from app.repositories.blocks import BlockRepository
+from app.repositories.meals import MealRepository
 from app.repositories.notifications import NotificationRepository
 from app.repositories.tasks import TaskRepository
 from app.repositories.users import UserRepository
+from app.services.meals import is_planned
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,8 @@ SETTLED_AFTER = timedelta(seconds=10)
 KEPT_AFTER_DELIVERY = timedelta(hours=1)
 # ntfy's highest priority, the only one its app can keep ringing until it is dismissed.
 ALARM_PRIORITY = 5
+# Shown and heard at once like a message, without ringing on: a meal should not sound an alarm.
+MEAL_PRIORITY = 4
 TITLE_LIMIT = 200
 
 
@@ -44,6 +48,7 @@ class ReminderService:
         user_repository: UserRepository,
         task_repository: TaskRepository,
         block_repository: BlockRepository,
+        meal_repository: MealRepository,
         ntfy_client: NtfyClient,
     ) -> None:
         self.session = session
@@ -51,6 +56,7 @@ class ReminderService:
         self.user_repository = user_repository
         self.task_repository = task_repository
         self.block_repository = block_repository
+        self.meal_repository = meal_repository
         self.ntfy_client = ntfy_client
 
     def sync(
@@ -165,6 +171,7 @@ class ReminderService:
         reminders = [
             *self._task_reminders(settings, delivered, zone=zone, now=now, until=until),
             *self._block_reminders(settings, zone=zone, now=now, until=until),
+            *self._meal_reminders(settings, zone=zone, now=now, until=until),
         ]
         return [reminder for reminder in reminders if now < reminder.scheduled_at <= until]
 
@@ -226,19 +233,41 @@ class ReminderService:
                 ref_id=block.id,
                 starts_at=_instant(day, block.start_time, zone),
                 title=block.title,
-                message=(
-                    "Now · "
-                    + _time_range(
-                        block.start_time,
-                        _add_minutes(block.start_time, block.duration_minutes),
-                    )
-                ),
+                message=_start_message(block.start_time, block.duration_minutes),
                 path="/week",
             )
             for block in self.block_repository.list_for_user(user_id=settings.user_id)
             if block.notify
             for day in days
             if day.isoweekday() in block.byweekday
+        ]
+
+    def _meal_reminders(
+        self,
+        settings: NotificationSettings,
+        *,
+        zone: ZoneInfo,
+        now: datetime,
+        until: datetime,
+    ) -> list[DueReminder]:
+        days = _local_dates(now, until, zone)
+        eaten = self.meal_repository.list_eaten(user_id=settings.user_id, dates=days)
+        return [
+            _reminder(
+                settings,
+                kind="meal",
+                ref_id=meal.id,
+                starts_at=_instant(day, meal.start_time, zone),
+                title=meal.title,
+                message=_start_message(meal.start_time, meal.duration_minutes),
+                # The day it was for, even when it is tapped after midnight.
+                path=f"/nutrition?date={day.isoformat()}",
+                priority=MEAL_PRIORITY,
+            )
+            for meal in self.meal_repository.list_for_user(user_id=settings.user_id)
+            if meal.notify
+            for day in days
+            if is_planned(meal, day) and (meal.id, day) not in eaten
         ]
 
 
@@ -284,6 +313,10 @@ def _local_dates(start: datetime, end: datetime, zone: ZoneInfo) -> list[date]:
 
 def _add_minutes(value: time, minutes: int) -> time:
     return (datetime.combine(date.min, value) + timedelta(minutes=minutes)).time()
+
+
+def _start_message(start_time: time, duration_minutes: int) -> str:
+    return f"Now · {_time_range(start_time, _add_minutes(start_time, duration_minutes))}"
 
 
 def _time_range(start_time: time, end_time: time | None) -> str:

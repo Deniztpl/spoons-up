@@ -303,6 +303,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Meals */
+        get: operations["get_meals_api_v1_meals_get"];
+        put?: never;
+        /** Create Meal */
+        post: operations["create_meal_api_v1_meals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meals/{meal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Meal */
+        delete: operations["delete_meal_api_v1_meals__meal_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Meal */
+        patch: operations["update_meal_api_v1_meals__meal_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/meals/{meal_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Meal */
+        post: operations["check_meal_api_v1_meals__meal_id__check_post"];
+        /** Uncheck Meal */
+        delete: operations["uncheck_meal_api_v1_meals__meal_id__check_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -675,6 +729,14 @@ export interface components {
              */
             date: string;
         };
+        /** CheckMealRequest */
+        CheckMealRequest: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
         /** CheckRoutineItemRequest */
         CheckRoutineItemRequest: {
             /**
@@ -733,6 +795,30 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** CreateMealRequest */
+        CreateMealRequest: {
+            /** Byweekday */
+            byweekday: number[];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Notify
+             * @default true
+             */
+            notify: boolean;
+            /**
+             * Show On Calendar
+             * @default true
+             */
+            show_on_calendar: boolean;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /** Title */
+            title: string;
+        };
         /** CreateRoutineItemRequest */
         CreateRoutineItemRequest: {
             /** Parent Id */
@@ -759,6 +845,33 @@ export interface components {
             start_time?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * DayMealResponse
+         * @description A meal on a day that asks for it.
+         */
+        DayMealResponse: {
+            /** Byweekday */
+            byweekday: number[];
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Eaten */
+            eaten: boolean;
+            /** Id */
+            id: string;
+            /** Notify */
+            notify: boolean;
+            /** Show On Calendar */
+            show_on_calendar: boolean;
+            /** Start Time */
+            start_time: string;
+            /** Title */
+            title: string;
         };
         /** ErrorResponse */
         ErrorResponse: {
@@ -1004,6 +1117,64 @@ export interface components {
         LogoutRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** MealEntryResponse */
+        MealEntryResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Eaten At
+             * Format: date-time
+             */
+            eaten_at: string;
+            /** Meal Id */
+            meal_id: string;
+        };
+        /** MealResponse */
+        MealResponse: {
+            /** Byweekday */
+            byweekday: number[];
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Id */
+            id: string;
+            /** Notify */
+            notify: boolean;
+            /** Show On Calendar */
+            show_on_calendar: boolean;
+            /** Start Time */
+            start_time: string;
+            /** Title */
+            title: string;
+        };
+        /** MealsResponse */
+        MealsResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Last 30 */
+            last_30: number | null;
+            /** Last 7 */
+            last_7: number | null;
+            /** Meals */
+            meals: components["schemas"]["DayMealResponse"][];
+            /** Other Meals */
+            other_meals: components["schemas"]["MealResponse"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** NotificationsResponse */
         NotificationsResponse: {
@@ -1389,6 +1560,21 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** UpdateMealRequest */
+        UpdateMealRequest: {
+            /** Byweekday */
+            byweekday?: number[] | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Notify */
+            notify?: boolean | null;
+            /** Show On Calendar */
+            show_on_calendar?: boolean | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** UpdateNotificationsRequest */
         UpdateNotificationsRequest: {
             /** App Url */
@@ -1460,6 +1646,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Meals */
+            meals: components["schemas"]["WeekMealResponse"][];
             /** Tasks */
             tasks: components["schemas"]["TodayTaskResponse"][];
         };
@@ -1478,6 +1666,22 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * WeekMealResponse
+         * @description A meal on a day that asks for it, checked off with the same record as on Nutrition.
+         */
+        WeekMealResponse: {
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Eaten */
+            eaten: boolean;
+            /** Meal Id */
+            meal_id: string;
+            /** Start Time */
+            start_time: string;
+            /** Title */
+            title: string;
+        };
         /** WeekResponse */
         WeekResponse: {
             /** Blocks */
@@ -1492,6 +1696,11 @@ export interface components {
              * Format: date
              */
             period_start: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
     };
     responses: never;
@@ -2840,6 +3049,299 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_meals_api_v1_meals_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    create_meal_api_v1_meals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMealRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_meal_api_v1_meals__meal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    update_meal_api_v1_meals__meal_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMealRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    check_meal_api_v1_meals__meal_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckMealRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealEntryResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    uncheck_meal_api_v1_meals__meal_id__check_delete: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
                 };
             };
         };

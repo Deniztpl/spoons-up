@@ -460,6 +460,17 @@ Reminders on the phone for what has a time, through ntfy instead of the mobile a
 - Web: a bell in the header opens the notifications dialog with the switch, the steps for the phone, a test and the task reminder; the block form gets its switch
 - **Done when:** a task a few minutes out rings on the phone with the web client closed, moving it moves the reminder, checking it cancels it, and a bedtime block notifies at its start
 
+## Slice 12 — Nutrition
+
+Meals with their times, a notification and a check for each day; see [`docs/nutrition`](../nutrition/README.md). The menu stays in the user's notes.
+
+- Migration: `meals` and `meal_entries`
+- API: `GET /meals` for a day, `POST`, `PATCH` and `DELETE /meals`, and `POST` and `DELETE /meals/{id}/check`; `GET /week` returns the meals shown on the calendar, and today; meals join the reminders as their third source
+- API tests cover the days a meal is asked for, the user's midnight, the percentages, the shared record on Week, the notification of an eaten meal, and other users' rows
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: Nutrition becomes selectable in the header and brings its own sidebar; the Meals page with one-tap checks, the days before, the settings of each meal and the percentages; meals on Week beside the tasks. Blocks and meals share one form
+- **Done when:** a meal set up once notifies at its time, the notification opens its day, and a check there shows on Week and the other way round
+
 ---
 
 ## Notes

@@ -234,6 +234,20 @@
         "title": "CheckHabitRequest",
         "type": "object"
       },
+      "CheckMealRequest": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "title": "CheckMealRequest",
+        "type": "object"
+      },
       "CheckRoutineItemRequest": {
         "properties": {
           "date": {
@@ -403,6 +417,55 @@
         "title": "CreateHabitRequest",
         "type": "object"
       },
+      "CreateMealRequest": {
+        "properties": {
+          "byweekday": {
+            "items": {
+              "maximum": 7.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Byweekday",
+            "type": "array"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "notify": {
+            "default": true,
+            "title": "Notify",
+            "type": "boolean"
+          },
+          "show_on_calendar": {
+            "default": true,
+            "title": "Show On Calendar",
+            "type": "boolean"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "byweekday",
+          "start_time",
+          "duration_minutes"
+        ],
+        "title": "CreateMealRequest",
+        "type": "object"
+      },
       "CreateRoutineItemRequest": {
         "properties": {
           "parent_id": {
@@ -545,6 +608,64 @@
           }
         },
         "title": "CreateTaskRequest",
+        "type": "object"
+      },
+      "DayMealResponse": {
+        "description": "A meal on a day that asks for it.",
+        "properties": {
+          "byweekday": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Byweekday",
+            "type": "array"
+          },
+          "created_on": {
+            "format": "date",
+            "title": "Created On",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "eaten": {
+            "title": "Eaten",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "notify": {
+            "title": "Notify",
+            "type": "boolean"
+          },
+          "show_on_calendar": {
+            "title": "Show On Calendar",
+            "type": "boolean"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "byweekday",
+          "start_time",
+          "duration_minutes",
+          "show_on_calendar",
+          "notify",
+          "created_on",
+          "eaten"
+        ],
+        "title": "DayMealResponse",
         "type": "object"
       },
       "ErrorResponse": {
@@ -1254,6 +1375,143 @@
           "refresh_token"
         ],
         "title": "LogoutRequest",
+        "type": "object"
+      },
+      "MealEntryResponse": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "eaten_at": {
+            "format": "date-time",
+            "title": "Eaten At",
+            "type": "string"
+          },
+          "meal_id": {
+            "title": "Meal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meal_id",
+          "date",
+          "eaten_at"
+        ],
+        "title": "MealEntryResponse",
+        "type": "object"
+      },
+      "MealResponse": {
+        "properties": {
+          "byweekday": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Byweekday",
+            "type": "array"
+          },
+          "created_on": {
+            "format": "date",
+            "title": "Created On",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "notify": {
+            "title": "Notify",
+            "type": "boolean"
+          },
+          "show_on_calendar": {
+            "title": "Show On Calendar",
+            "type": "boolean"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "byweekday",
+          "start_time",
+          "duration_minutes",
+          "show_on_calendar",
+          "notify",
+          "created_on"
+        ],
+        "title": "MealResponse",
+        "type": "object"
+      },
+      "MealsResponse": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "last_30": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last 30"
+          },
+          "last_7": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last 7"
+          },
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/DayMealResponse"
+            },
+            "title": "Meals",
+            "type": "array"
+          },
+          "other_meals": {
+            "items": {
+              "$ref": "#/components/schemas/MealResponse"
+            },
+            "title": "Other Meals",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "today",
+          "meals",
+          "other_meals",
+          "last_7",
+          "last_30"
+        ],
+        "title": "MealsResponse",
         "type": "object"
       },
       "NotificationsResponse": {
@@ -2532,6 +2790,89 @@
         "title": "UpdateHabitRequest",
         "type": "object"
       },
+      "UpdateMealRequest": {
+        "properties": {
+          "byweekday": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 7.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Byweekday"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "notify": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify"
+          },
+          "show_on_calendar": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show On Calendar"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "UpdateMealRequest",
+        "type": "object"
+      },
       "UpdateNotificationsRequest": {
         "properties": {
           "app_url": {
@@ -2782,6 +3123,13 @@
             "title": "Date",
             "type": "string"
           },
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/WeekMealResponse"
+            },
+            "title": "Meals",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/TodayTaskResponse"
@@ -2793,7 +3141,8 @@
         "required": [
           "date",
           "tasks",
-          "blocks"
+          "blocks",
+          "meals"
         ],
         "title": "WeekDayResponse",
         "type": "object"
@@ -2836,6 +3185,40 @@
         "title": "WeekGoalHoursResponse",
         "type": "object"
       },
+      "WeekMealResponse": {
+        "description": "A meal on a day that asks for it, checked off with the same record as on Nutrition.",
+        "properties": {
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "eaten": {
+            "title": "Eaten",
+            "type": "boolean"
+          },
+          "meal_id": {
+            "title": "Meal Id",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meal_id",
+          "title",
+          "start_time",
+          "duration_minutes",
+          "eaten"
+        ],
+        "title": "WeekMealResponse",
+        "type": "object"
+      },
       "WeekResponse": {
         "properties": {
           "blocks": {
@@ -2866,10 +3249,16 @@
             "format": "date",
             "title": "Period Start",
             "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
           }
         },
         "required": [
           "period_start",
+          "today",
           "days",
           "later_tasks",
           "goals",
@@ -4763,6 +5152,419 @@
         "summary": "Get Journal",
         "tags": [
           "journal"
+        ]
+      }
+    },
+    "/api/v1/meals": {
+      "get": {
+        "operationId": "get_meals_api_v1_meals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Meals",
+        "tags": [
+          "meals"
+        ]
+      },
+      "post": {
+        "operationId": "create_meal_api_v1_meals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Meal",
+        "tags": [
+          "meals"
+        ]
+      }
+    },
+    "/api/v1/meals/{meal_id}": {
+      "delete": {
+        "operationId": "delete_meal_api_v1_meals__meal_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meal_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "title": "Meal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete Meal",
+        "tags": [
+          "meals"
+        ]
+      },
+      "patch": {
+        "operationId": "update_meal_api_v1_meals__meal_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meal_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "title": "Meal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Meal",
+        "tags": [
+          "meals"
+        ]
+      }
+    },
+    "/api/v1/meals/{meal_id}/check": {
+      "delete": {
+        "operationId": "uncheck_meal_api_v1_meals__meal_id__check_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meal_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "title": "Meal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Uncheck Meal",
+        "tags": [
+          "meals"
+        ]
+      },
+      "post": {
+        "operationId": "check_meal_api_v1_meals__meal_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meal_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "title": "Meal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckMealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealEntryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Check Meal",
+        "tags": [
+          "meals"
         ]
       }
     },

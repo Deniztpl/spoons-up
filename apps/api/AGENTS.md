@@ -24,6 +24,7 @@ Backend for a personal habit and task tracker. Areas group habits and goals; goa
 - `../../docs/goals-habits/design.md` — features, decisions with their reasoning, and the database schema. Read before changing behaviour or adding a table.
 - `../../docs/goals-habits/plan.md` — the slice being built and what comes next.
 - `../../docs/goals-habits/api-contract.md` — request and response shapes for the current slice.
+- `../../docs/nutrition/` — design and contract of the Nutrition domain.
 
 ## Development
 
@@ -63,7 +64,8 @@ These cannot be inferred from the code and are easy to break.
 - A block is one row that Week draws on its weekdays. It generates no rows and enters no task query, Today, Journal or progress.
 - All reminders go through `ReminderService.sync`. Nothing else talks to ntfy or writes `reminders`, except the test notification. A router whose writes can change what is due carries `SYNC_REMINDERS`; a new kind of timed thing is one more list in `_due_reminders`.
 - An ntfy topic is a secret: never log it or an ntfy URL.
-- Habit entries are sparse — a row exists only when checked off. There is no MISSED or SKIPPED state, and undo is a hard delete.
+- Which days ask for a meal is decided by `is_planned` alone, for the page, Week and reminders.
+- Habit and meal entries are sparse — a row exists only when checked off. There is no MISSED or SKIPPED state, and undo is a hard delete.
 - `archived_at` is a timestamp, not a flag. Past weeks read it to know whether an item existed then.
 
 ## Conventions

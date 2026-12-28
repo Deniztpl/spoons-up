@@ -1,17 +1,33 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 
 import { AreaIcon } from "../../features/areas/components/AreaIcon";
+import { MealIcon } from "../ui/MealIcon";
+import { type Domain, domainOf } from "./domains";
 
-const pages: { to: string; label: string; icon: ReactNode }[] = [
-  { to: "/areas", label: "Areas", icon: <AreaIcon /> },
-  { to: "/today", label: "Today", icon: <TodayIcon /> },
-  { to: "/week", label: "Week", icon: <WeekIcon /> },
-  { to: "/journal", label: "Journal", icon: <JournalIcon /> },
-  { to: "/routines", label: "Routines", icon: <RoutinesIcon /> },
-];
+type Page = { to: string; label: string; icon: ReactNode };
 
+const navigation: Record<Domain, { name: string; pages: Page[] }> = {
+  "goals-and-habits": {
+    name: "Goals & Habits",
+    pages: [
+      { to: "/areas", label: "Areas", icon: <AreaIcon /> },
+      { to: "/today", label: "Today", icon: <TodayIcon /> },
+      { to: "/week", label: "Week", icon: <WeekIcon /> },
+      { to: "/journal", label: "Journal", icon: <JournalIcon /> },
+      { to: "/routines", label: "Routines", icon: <RoutinesIcon /> },
+    ],
+  },
+  nutrition: {
+    name: "Nutrition",
+    pages: [{ to: "/nutrition", label: "Meals", icon: <MealIcon /> }],
+  },
+};
+
+// The pages of the domain chosen in the header.
 export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { name, pages } = navigation[domainOf(useLocation().pathname)];
+
   return (
     <div className="flex h-full flex-col overflow-y-auto px-3 py-4">
       <div className="flex items-center gap-[9px] px-1.5 pb-5 pt-1">
@@ -25,10 +41,10 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <p className="px-1.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-soft">
-        Goals &amp; Habits
+        {name}
       </p>
 
-      <nav aria-label="Goals & Habits pages" className="flex flex-col gap-0.5">
+      <nav aria-label={`${name} pages`} className="flex flex-col gap-0.5">
         {pages.map((page) => (
           <NavLink
             key={page.to}

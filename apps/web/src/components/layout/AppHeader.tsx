@@ -1,4 +1,7 @@
 import type { RefObject } from "react";
+import { useLocation, useNavigate } from "react-router";
+
+import { type Domain, domainHome, domainOf } from "./domains";
 
 type AppHeaderProps = {
   menuButtonRef: RefObject<HTMLButtonElement | null>;
@@ -46,6 +49,9 @@ export function AppHeader({
   onOpenNotifications,
   onLogout,
 }: AppHeaderProps) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
   return (
     <header className="relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-6 lg:px-[34px]">
       <button
@@ -71,13 +77,12 @@ export function AppHeader({
         <span className="sr-only">Domain</span>
         <select
           aria-label="Domain"
-          defaultValue="goals-and-habits"
+          value={domainOf(pathname)}
           className="w-[148px] max-w-full truncate rounded-[9px] border border-ink/14 bg-card px-3 py-2 text-[13px] font-medium text-ink outline-none transition focus:border-accent focus:ring-3 focus:ring-accent/15 sm:w-[190px]"
+          onChange={(event) => void navigate(domainHome[event.target.value as Domain])}
         >
           <option value="goals-and-habits">Goals &amp; Habits</option>
-          <option value="nutrition" disabled>
-            Nutrition — Coming soon
-          </option>
+          <option value="nutrition">Nutrition</option>
           <option value="fitness" disabled>
             Fitness — Coming soon
           </option>

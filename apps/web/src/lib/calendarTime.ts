@@ -6,6 +6,21 @@ export function weekdayForDate(date: string) {
   return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
 }
 
+const weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+// "Every day", or the short names of the ISO weekdays: "Mon, Wed".
+export function weekdaysLabel(byweekday: number[]) {
+  return byweekday.length === 7
+    ? "Every day"
+    : byweekday.map((weekday) => weekdayNames[weekday - 1]).join(", ");
+}
+
+export function addDays(date: string, amount: number) {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + amount);
+  return day.toISOString().slice(0, 10);
+}
+
 export function timeToMinutes(value: string) {
   return Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 }

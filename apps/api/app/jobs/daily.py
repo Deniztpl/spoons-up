@@ -12,6 +12,7 @@ from app.repositories.areas import AreaRepository
 from app.repositories.blocks import BlockRepository
 from app.repositories.goals import GoalRepository
 from app.repositories.habits import HabitRepository
+from app.repositories.meals import MealRepository
 from app.repositories.notifications import NotificationRepository
 from app.repositories.period_results import PeriodResultRepository
 from app.repositories.tasks import TaskRepository
@@ -104,6 +105,7 @@ def run_reminder_sync(
         UserRepository(session),
         TaskRepository(session),
         BlockRepository(session),
+        MealRepository(session),
         get_ntfy_client(),
     )
 
