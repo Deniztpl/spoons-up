@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { endTime } from "../../../lib/calendarTime";
 import {
   changeRepeat,
   checkTask,
@@ -8,7 +9,6 @@ import {
   uncheckTask,
   updateTask,
 } from "../../tasks/api/tasksApi";
-import { endTime } from "../calendarTime";
 import { getToday } from "../../today/api/todayApi";
 import { getWeek, type WeekResponse, type WeekTask } from "../api/weekApi";
 

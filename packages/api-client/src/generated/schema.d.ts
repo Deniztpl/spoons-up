@@ -126,6 +126,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Block */
+        post: operations["create_block_api_v1_blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Block */
+        delete: operations["delete_block_api_v1_blocks__block_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Block */
+        patch: operations["update_block_api_v1_blocks__block_id__patch"];
+        trace?: never;
+    };
     "/api/v1/goals": {
         parameters: {
             query?: never;
@@ -562,6 +597,24 @@ export interface components {
             /** Requirements */
             requirements: components["schemas"]["RequirementResponse"][];
         };
+        /** BlockResponse */
+        BlockResponse: {
+            /** Byweekday */
+            byweekday: number[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Id */
+            id: string;
+            /** Start Time */
+            start_time: string;
+            /** Title */
+            title: string;
+        };
         /**
          * ChangeRepeatRequest
          * @description Where a repeating task was dropped or resized to, applied to its whole schedule.
@@ -597,6 +650,20 @@ export interface components {
         CreateAreaRequest: {
             /** Name */
             name: string;
+        };
+        /** CreateBlockRequest */
+        CreateBlockRequest: {
+            /** Byweekday */
+            byweekday: number[];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+            /** Title */
+            title: string;
         };
         /** CreateGoalRequest */
         CreateGoalRequest: {
@@ -1228,6 +1295,17 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** UpdateBlockRequest */
+        UpdateBlockRequest: {
+            /** Byweekday */
+            byweekday?: number[] | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** UpdateGoalRequest */
         UpdateGoalRequest: {
             /** Area Id */
@@ -1293,8 +1371,24 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * WeekBlockResponse
+         * @description The part of a block that falls on one day; a block past midnight has one on each day.
+         */
+        WeekBlockResponse: {
+            /** Block Id */
+            block_id: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Start Time */
+            start_time: string;
+            /** Title */
+            title: string;
+        };
         /** WeekDayResponse */
         WeekDayResponse: {
+            /** Blocks */
+            blocks: components["schemas"]["WeekBlockResponse"][];
             /**
              * Date
              * Format: date
@@ -1320,6 +1414,8 @@ export interface components {
         };
         /** WeekResponse */
         WeekResponse: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockResponse"][];
             /** Days */
             days: components["schemas"]["WeekDayResponse"][];
             /** Goals */
@@ -1839,6 +1935,148 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    create_block_api_v1_blocks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_block_api_v1_blocks__block_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+        };
+    };
+    update_block_api_v1_blocks__block_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

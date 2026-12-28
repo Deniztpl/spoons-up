@@ -66,6 +66,7 @@ function weekResponse(start = "2026-09-21") {
         date === "2026-09-24"
           ? [task("41", "Plan sprint", date), task("42", "Call dentist", date, null)]
           : [],
+      blocks: [] as Array<Record<string, unknown>>,
     })),
     later_tasks: {
       count: 2,
@@ -75,6 +76,32 @@ function weekResponse(start = "2026-09-21") {
       ],
     },
     goals: [] as Array<Record<string, unknown>>,
+    blocks: [] as Array<Record<string, unknown>>,
+  };
+}
+
+// The week with a nightly sleep block, cut at midnight the way the server returns it.
+function weekWithSleep(title = "Sleep") {
+  const response = weekResponse();
+  return {
+    ...response,
+    days: response.days.map((day) => ({
+      ...day,
+      blocks: [
+        { block_id: "9", title, start_time: "00:00", duration_minutes: 420 },
+        { block_id: "9", title, start_time: "23:00", duration_minutes: 60 },
+      ],
+    })),
+    blocks: [
+      {
+        id: "9",
+        title,
+        byweekday: [1, 2, 3, 4, 5, 6, 7],
+        start_time: "23:00",
+        duration_minutes: 480,
+        created_at: "2026-09-20T09:00:00Z",
+      },
+    ],
   };
 }
 
@@ -251,7 +278,7 @@ describe("Week page", () => {
     expect(await screen.findByText("Sep 21 – 27")).toBeInTheDocument();
   });
 
-  it("asks for Goal or Journal, then opens that form with today or the double-clicked slot", async () => {
+  it("asks what to add, then opens that form with today or the double-clicked slot", async () => {
     vi.stubGlobal("fetch", defaultFetch());
     const user = userEvent.setup();
     renderPage();
@@ -290,6 +317,179 @@ describe("Week page", () => {
       "aria-valuetext",
       "1 hour",
     );
+  });
+
+  it("adds a block with a drawn range that repeats on that weekday", async () => {
+    let created: unknown = null;
+    const fetchMock = defaultFetch();
+    const readRequest = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (request: Request) => {
+      if (request.method === "POST" && new URL(request.url).pathname === "/api/v1/blocks") {
+        created = await request.json();
+        return Response.json({ id: "9" }, { status: 201 });
+      }
+      return readRequest(request);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    // From Friday's 10:00 line down to the 14:00 line.
+    const slot = screen.getByRole("button", { name: "Add a task on 2026-09-25" });
+    drag(slot, slot, { fromY: 640, toY: 896 });
+    await user.click(screen.getByRole("button", { name: "Block" }));
+
+    const dialog = screen.getByRole("dialog", { name: "New block" });
+    expect(within(dialog).getByLabelText("Title")).toHaveFocus();
+    expect(within(dialog).getByLabelText("Start time")).toHaveValue("10:00");
+    expect(within(dialog).getByLabelText("End time")).toHaveValue("14:00");
+    expect(within(dialog).getByRole("button", { name: "Friday" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(dialog).getByRole("button", { name: "Add" })).toBeDisabled();
+
+    // Without a weekday there is nowhere to show it.
+    await user.type(within(dialog).getByLabelText("Title"), "  Deep work ");
+    await user.click(within(dialog).getByRole("button", { name: "Friday" }));
+    expect(within(dialog).getByRole("button", { name: "Add" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Friday" }));
+    await user.click(within(dialog).getByRole("button", { name: "Monday" }));
+    await user.click(within(dialog).getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(created).toEqual({
+      title: "Deep work",
+      byweekday: [1, 5],
+      start_time: "10:00",
+      duration_minutes: 240,
+    });
+  });
+
+  it("shows blocks without a checkbox and edits and deletes one from its title", async () => {
+    const writes: Array<{ method: string; body: unknown }> = [];
+    // The stored block's title, or null once it is deleted.
+    let title: string | null = "Sleep";
+    let rejectNext = true;
+    const fetchMock = defaultFetch();
+    const readRequest = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (request.method === "GET" && pathname === "/api/v1/week") {
+        return Response.json(title === null ? weekResponse() : weekWithSleep(title));
+      }
+      if (pathname === "/api/v1/blocks/9") {
+        if (request.method === "PATCH" && rejectNext) {
+          rejectNext = false;
+          return Response.json(
+            { code: "not_found", message: "Block not found" },
+            { status: 404 },
+          );
+        }
+        if (request.method === "DELETE") {
+          title = null;
+          writes.push({ method: request.method, body: null });
+          return new Response(null, { status: 204 });
+        }
+        const body = (await request.json()) as { title: string };
+        title = body.title;
+        writes.push({ method: request.method, body });
+        return Response.json({ id: "9" });
+      }
+      return readRequest(request);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+
+    // Both parts of every night are drawn, and the phone's day list names the chosen day's two.
+    expect(screen.getAllByRole("button", { name: "Sleep, block, 23:00 to 00:00" })).toHaveLength(8);
+    const phoneBlocks = screen.getByRole("list", { name: "Blocks for 2026-09-24" });
+    expect(within(phoneBlocks).getAllByRole("button")).toHaveLength(2);
+    expect(screen.queryByRole("checkbox", { name: /Sleep/ })).not.toBeInTheDocument();
+    // Drawn from the 23:00 line, and letting the pointer through to the slot under it.
+    const night = screen.getAllByRole("button", { name: "Sleep, block, 23:00 to 00:00" })[0]!
+      .parentElement!;
+    expect(night).toHaveStyle({ top: "1472px", height: "62px" });
+    expect(night).toHaveClass("pointer-events-none");
+
+    // Either part opens the whole block.
+    await user.click(
+      within(phoneBlocks).getByRole("button", { name: "Sleep, block, 00:00 to 07:00" }),
+    );
+    let dialog = screen.getByRole("dialog", { name: "Edit block" });
+    expect(within(dialog).getByLabelText("Start time")).toHaveValue("23:00");
+    expect(within(dialog).getByLabelText("End time")).toHaveValue("07:00");
+    expect(within(dialog).getByText("8h, ends the next day")).toBeInTheDocument();
+
+    await user.clear(within(dialog).getByLabelText("Title"));
+    await user.type(within(dialog).getByLabelText("Title"), "Night");
+    await user.click(within(dialog).getByRole("button", { name: "Saturday" }));
+    await user.click(within(dialog).getByRole("button", { name: "Sunday" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This block no longer exists. Reload to see the latest week.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // The week is read again, so every day shows the new title.
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: "Night, block, 23:00 to 00:00" }),
+      ).toHaveLength(8),
+    );
+    await user.click(
+      screen.getAllByRole("button", { name: "Night, block, 23:00 to 00:00" })[0]!,
+    );
+    dialog = screen.getByRole("dialog", { name: "Edit block" });
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete block" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /, block, / })).not.toBeInTheDocument(),
+    );
+
+    expect(writes).toEqual([
+      {
+        method: "PATCH",
+        body: {
+          title: "Night",
+          byweekday: [1, 2, 3, 4, 5],
+          start_time: "23:00",
+          duration_minutes: 480,
+        },
+      },
+      { method: "DELETE", body: null },
+    ]);
+  });
+
+  it("lets go of the selected task when a block is opened", async () => {
+    const fetchMock = defaultFetch();
+    const readRequest = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (request: Request) =>
+      new URL(request.url).pathname === "/api/v1/week"
+        ? Response.json(weekWithSleep())
+        : readRequest(request),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Sep 21 – 27");
+    const task = screen.getByRole("button", { name: /^Plan sprint, 09:00/ });
+    await user.click(task);
+    expect(task).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(
+      screen.getAllByRole("button", { name: "Sleep, block, 23:00 to 00:00" })[0]!,
+    );
+    await user.keyboard("{Escape}");
+    await user.keyboard("{Delete}");
+
+    expect(task).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("draws a new task's range on an empty slot and opens the form with it", async () => {

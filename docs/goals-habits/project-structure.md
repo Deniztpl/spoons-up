@@ -108,7 +108,7 @@ apps/web/src/
 - `features/` owns product behavior. Keep feature API calls, hooks, and UI with
   the feature that uses them.
 - `lib/` contains cross-feature infrastructure such as the configured API
-  client and serialized 401 refresh handling.
+  client, serialized 401 refresh handling, and time and duration arithmetic.
 - Tests stay beside the behavior they verify. `test/` is only for shared test
   setup and test-only helpers.
 - Import directly from source files. Do not add barrel `index.ts` files.
@@ -141,6 +141,11 @@ apps/web/src/
 - Week's pointer editing, selection, copy and paste, keyboard shortcuts, the
   Only this / This and following question and the hours panel belong to
   `features/week`. They use no drag-and-drop or state library.
+- Block writes, the block form and its hook belong to `features/blocks`; drawing
+  the blocks on the calendar belongs to `features/week`, which reads them with
+  the week.
+- `WeekdayPicker` and `TimeRangeFields` in `components/ui/` are shared by the
+  forms of what repeats at a fixed time.
 - `ModalDialog` in `components/ui/` is the shared modal shell: backdrop, focus
   trap, Escape and focus return. Form content stays in its feature.
 - The Journal read, its list, the item detail and their hooks belong to

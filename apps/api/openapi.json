@@ -137,6 +137,48 @@
         "title": "AreaResultResponse",
         "type": "object"
       },
+      "BlockResponse": {
+        "properties": {
+          "byweekday": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Byweekday",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "byweekday",
+          "start_time",
+          "duration_minutes",
+          "created_at"
+        ],
+        "title": "BlockResponse",
+        "type": "object"
+      },
       "ChangeRepeatRequest": {
         "description": "Where a repeating task was dropped or resized to, applied to its whole schedule.",
         "properties": {
@@ -214,6 +256,45 @@
           "name"
         ],
         "title": "CreateAreaRequest",
+        "type": "object"
+      },
+      "CreateBlockRequest": {
+        "properties": {
+          "byweekday": {
+            "items": {
+              "maximum": 7.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Byweekday",
+            "type": "array"
+          },
+          "duration_minutes": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "start_time": {
+            "format": "time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "byweekday",
+          "start_time",
+          "duration_minutes"
+        ],
+        "title": "CreateBlockRequest",
         "type": "object"
       },
       "CreateGoalRequest": {
@@ -2183,6 +2264,67 @@
         "title": "UpdateAreaRequest",
         "type": "object"
       },
+      "UpdateBlockRequest": {
+        "properties": {
+          "byweekday": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 7.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Byweekday"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "UpdateBlockRequest",
+        "type": "object"
+      },
       "UpdateGoalRequest": {
         "properties": {
           "area_id": {
@@ -2479,8 +2621,44 @@
         "title": "ValidationErrorResponse",
         "type": "object"
       },
+      "WeekBlockResponse": {
+        "description": "The part of a block that falls on one day; a block past midnight has one on each day.",
+        "properties": {
+          "block_id": {
+            "title": "Block Id",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "block_id",
+          "title",
+          "start_time",
+          "duration_minutes"
+        ],
+        "title": "WeekBlockResponse",
+        "type": "object"
+      },
       "WeekDayResponse": {
         "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekBlockResponse"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -2496,7 +2674,8 @@
         },
         "required": [
           "date",
-          "tasks"
+          "tasks",
+          "blocks"
         ],
         "title": "WeekDayResponse",
         "type": "object"
@@ -2541,6 +2720,13 @@
       },
       "WeekResponse": {
         "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockResponse"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/WeekDayResponse"
@@ -2568,7 +2754,8 @@
           "period_start",
           "days",
           "later_tasks",
-          "goals"
+          "goals",
+          "blocks"
         ],
         "title": "WeekResponse",
         "type": "object"
@@ -3299,6 +3486,199 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/blocks": {
+      "post": {
+        "operationId": "create_block_api_v1_blocks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Block",
+        "tags": [
+          "blocks"
+        ]
+      }
+    },
+    "/api/v1/blocks/{block_id}": {
+      "delete": {
+        "operationId": "delete_block_api_v1_blocks__block_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete Block",
+        "tags": [
+          "blocks"
+        ]
+      },
+      "patch": {
+        "operationId": "update_block_api_v1_blocks__block_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Block",
+        "tags": [
+          "blocks"
         ]
       }
     },

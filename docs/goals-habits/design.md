@@ -1,6 +1,6 @@
 # Design — Spoons Up
 
-Personal task and habit tracking app. Areas group what you're trying to be consistent at; habits and goals live under them; weekly results roll up to the area. Journal holds goal-less work independently of areas. Routines are daily checklists that stand apart from both.
+Personal task and habit tracking app. Areas group what you're trying to be consistent at; habits and goals live under them; weekly results roll up to the area. Journal holds goal-less work independently of areas. Routines are daily checklists that stand apart from both. Blocks are fixed times that only sit on the calendar.
 
 ---
 
@@ -34,7 +34,7 @@ Personal task and habit tracking app. Areas group what you're trying to be consi
 
 **Daily, weekly and left-behind views** — the today screen holds all three. Daily shows the day's timed tasks ordered by start time, then untimed tasks, above the `DAILY` habits; weekly shows `WEEKLY` habits alone. Left behind shows unfinished Journal work from earlier days and is hidden when empty. One endpoint returns all three views' data. Quota progress lives in the area view.
 
-**Hours are the unit** — time is the only measure of work. A task's duration is its size, a goal's weekly target is a number of hours, and its progress is the hours of its completed tasks; there is no separate block value. Hours are a plan to aim for, not a time sheet: a checked task counts its duration, and a week can go past its target.
+**Hours are the unit** — time is the only measure of work. A task's duration is its size, a goal's weekly target is a number of hours, and its progress is the hours of its completed tasks; there is no other unit of size. Hours are a plan to aim for, not a time sheet: a checked task counts its duration, and a week can go past its target.
 
 **Goals** — weekly quotas ("20 hours of music a week"), user-entered. `weekly_target` is a whole number of hours and is nullable for goals scheduled ad hoc. A goal's weekly `done` is `COALESCE(SUM(duration_minutes), 0) / 60` across its completed tasks, not the number of task rows. Durations move in 15-minute steps, so `done` can be 12.25 against a target of 20.
 
@@ -74,7 +74,7 @@ Duration is assigned only while planning or logging work on a day. One duration 
 
 **Left behind** — Today adds a third view after Daily and Weekly, visible only when it has rows. It contains every pending goal-less task whose `scheduled_date` is before today, with no age limit. Rows are oldest first and show their original date and time and only `Move to today`; moving changes `scheduled_date` alone. Journal work can appear both here and in the Journal picker. Goal work never appears here: a goal task left undone on an elapsed day stays on its day, and the week hours panel already counts its hours as not planned again. Listing it as well would show the same gap twice and turn a weekly quota into a debt of particular sessions. Missed hours are planned again from the panel, or by moving the task on Week.
 
-**Week scope and task entry** — Week has three destinations: the user's current week and the two weeks after it. It never navigates into a past week or beyond the third. The header add action, drawing a range on an empty today-or-future slot and double-clicking one first ask for Goal or Journal, then open the corresponding component with the proposed date, start time and duration; the header action proposes today only. Elapsed slots remain visible and their pending tasks can be moved to today or later, but they are not creation, paste or drop targets. A task with no `scheduled_date` never appears.
+**Week scope and task entry** — Week has three destinations: the user's current week and the two weeks after it. It never navigates into a past week or beyond the third. The header add action, drawing a range on an empty today-or-future slot and double-clicking one first ask for Goal, Journal or Block, then open the corresponding component with the proposed date, start time and duration; the header action proposes today only. Elapsed slots remain visible and their pending tasks can be moved to today or later, but they are not creation, paste or drop targets. A task with no `scheduled_date` never appears.
 
 **Editing on Week** — the seven-column calendar is edited in place, in 15-minute steps; the phone's day list keeps opening a task's form on tap. A task is dragged to another day or time, or between the untimed row and the timeline, and its bottom edge drags its duration, never below 15 minutes; while dragging it shows its new time range and duration. Pressing on an empty today-or-future slot and dragging draws a new task's range; double-clicking one proposes an hour. A change shows at once and saves in the background; a failed save puts the task back with the error. Pending work on an elapsed day can still move to today or later, and a done task there can change its duration but not move.
 
@@ -83,6 +83,10 @@ Duration is assigned only while planning or logging work on a day. One duration 
 **Repeating tasks on Week** — moving, resizing or deleting a rule's task asks Only this or This and following, as Notion Calendar does; Enter picks Only this and Escape puts the task back. A resize on an elapsed day changes only that task, without asking. This and following starts the schedule again on the drop day: from that day on it runs at the new start time and duration and sessions an earlier move skipped there come back, while sessions before it keep theirs. The type of schedule follows from its weekdays, so nothing more is stored. A weekly schedule with one day moves to the drop day: the session lands there, later weeks follow, and days of the new weekday before the drop day stay empty so no week gains a second session. A daily schedule or one with several days keeps its days, which change only in the goal's schedule, and nothing is placed on the drop day: a drop on a later day skips this week's open sessions from the task up to, but not including, the drop day, and a drop on the same or an earlier day skips nothing and leaves the task on its own day with the new time. Finished work is never skipped or moved, and a session deleted with Only this never comes back. With Mon, Wed, Fri at 17:00 and a drop at 15:00: Monday to Tuesday leaves Wednesday and Friday at 15:00; Wednesday to Thursday leaves Monday at 17:00 and Friday at 15:00; Monday to Saturday skips the whole week; Friday to Tuesday leaves Monday at 17:00 and puts Wednesday and Friday at 15:00; Monday to Thursday and then Friday back to Monday brings Monday back; later weeks run Mon, Wed, Fri at 15:00. This and following on delete removes the task and the schedule's later open sessions and ends the schedule; earlier sessions and finished work stay and no longer repeat.
 
 **Week hours panel** — a right-hand panel, toggled from a top-right button, shows each goal with a weekly target for the shown week, grouped by area in its colour. Its target splits into three parts on one bar: done, planned and not planned. Done is the hours of its completed tasks in that week (`period_start`); planned is the hours of its pending tasks of that week on today or a later day, so undone work on an elapsed day drops out and its hours become not planned again; not planned is the target minus done and planned, never below zero. Hours beyond the target show as extra, such as +2h. The panel starts open where the sidebar shows and closed on narrower screens, then remembers the choice on the device; on a phone the button opens the same rows above the day list. A row can be dragged onto a today-or-future slot or a day's untimed row: a chip follows the pointer off the calendar and the slot shows where the task would go. Dropping opens the Goal component with that goal chosen, the day, the slot's time and an hour, as a double-click does; nothing is created until it is saved.
+
+**Blocks** — fixed time that only sits on the calendar, such as sleep or office hours. A block is not a task: it has no checkbox, status or history, it never appears in Today, Journal or Left behind, and its hours count toward no goal, area or week. It belongs to no goal, area or Journal item. It repeats every week on its chosen weekdays until it is deleted, with no end date and no one-off block; other hours at the weekend are a second block. Work to be checked off is a Goal or Journal task, and time that should only be seen is a block.
+
+**Blocks on Week** — Week draws every block faintly behind the tasks, straight from its one row. No rows are generated for its days, so a change shows in every week at once, on elapsed days too. A block that runs past midnight is cut there: each day shows its own part, and the first day of the week opens with the end of a block that began the evening before. Blocks let the pointer through, so the slots under them still take a drawn range, a double-click, a drop and a paste; only a block's title opens its form, and a block is not dragged or resized. The title stays in view while its block is scrolled past. A block a task covers completely has no title to click; it opens from a day without that task, with the keyboard, or from the phone's list. A phone lists the day's blocks above its tasks. The form has a start and an end instead of a duration: moving the start keeps the length, and an end at or before the start falls on the next day. The length can be any number of minutes up to 24 hours, because nothing counts it in quarter hours.
 
 **Tasks beyond Week** — manually placed tasks after the end of Week's third week remain visible even though the calendar cannot navigate there. `GET /week` returns their count and complete task list. A Journal item whose due date schedules it after that week is included. Choosing a later task opens it in that edit form; creating work no longer offers the shared `No goal` choice from earlier slices. Ad-hoc tasks and moved rule occurrences are included; untouched generated occurrences are not.
 
@@ -170,6 +174,7 @@ erDiagram
     users ||--o{ habits : has
     users ||--o{ goals : has
     users ||--o{ tasks : has
+    users ||--o{ blocks : has
     users ||--o{ devices : has
     users ||--o{ reminders : has
     users ||--o{ period_results : has
@@ -272,6 +277,16 @@ erDiagram
         date period_start
         text status
         timestamptz completed_at
+        timestamptz created_at
+    }
+
+    blocks {
+        bigint id PK
+        bigint user_id FK
+        text title
+        smallint_array byweekday
+        time start_time
+        int duration_minutes
         timestamptz created_at
     }
 
@@ -466,6 +481,26 @@ Duration does not change occurrence identity: a four-hour occurrence is still on
 
 ```sql
 CHECK (duration_minutes BETWEEN 15 AND 1440 AND duration_minutes % 15 = 0)
+```
+
+#### blocks
+
+| column | type | note |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | FK -> users |
+| title | text | |
+| byweekday | smallint[] | the weekdays it starts on, e.g. {1,2,3,4,5} |
+| start_time | time | |
+| duration_minutes | int | 1 to 1440, any minute; past midnight the block runs into the next day |
+| created_at | timestamptz | |
+
+```sql
+CHECK (cardinality(byweekday) BETWEEN 1 AND 7)
+CHECK (byweekday <@ ARRAY[1, 2, 3, 4, 5, 6, 7]::smallint[])
+CHECK (duration_minutes BETWEEN 1 AND 1440)
+
+CREATE INDEX ON blocks (user_id);
 ```
 
 #### period_results

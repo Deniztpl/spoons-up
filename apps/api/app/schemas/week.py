@@ -1,13 +1,28 @@
-from datetime import date
+from datetime import date, time
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
 
+from app.schemas.blocks import BlockResponse
 from app.schemas.today import TodayTaskResponse
+
+
+class WeekBlockResponse(BaseModel):
+    """The part of a block that falls on one day; a block past midnight has one on each day."""
+
+    block_id: str
+    title: str
+    start_time: time
+    duration_minutes: int
+
+    @field_serializer("start_time")
+    def serialize_start_time(self, value: time) -> str:
+        return value.strftime("%H:%M")
 
 
 class WeekDayResponse(BaseModel):
     date: date
     tasks: list[TodayTaskResponse]
+    blocks: list[WeekBlockResponse]
 
 
 class LaterTasksResponse(BaseModel):
@@ -30,3 +45,5 @@ class WeekResponse(BaseModel):
     days: list[WeekDayResponse]
     later_tasks: LaterTasksResponse
     goals: list[WeekGoalHoursResponse]
+    # The blocks themselves, whose parts the days carry.
+    blocks: list[BlockResponse]

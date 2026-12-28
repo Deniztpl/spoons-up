@@ -3,6 +3,8 @@ import { useId, useState } from "react";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { useAreaLookup } from "../../features/areas/hooks/useAreaLookup";
 import type { AuthActionResult } from "../../features/auth/AuthContext";
+import { BlockFormDialog } from "../../features/blocks/components/BlockFormDialog";
+import { useBlockForm } from "../../features/blocks/hooks/useBlockForm";
 import { JournalTaskDialog } from "../../features/journal/components/JournalTaskDialog";
 import { OpenStepsDialog } from "../../features/journal/components/OpenStepsDialog";
 import { useJournalTaskForm } from "../../features/journal/hooks/useJournalTaskForm";
@@ -40,8 +42,9 @@ export function WeekPage({
     onDeleted: weekState.reload,
   });
   const journalForm = useJournalTaskForm({ onSaved: weekState.reload });
+  const blockForm = useBlockForm({ onSaved: weekState.reload });
   const [isLaterOpen, setIsLaterOpen] = useState(false);
-  // A slot or the add button first asks which kind of task it is for.
+  // A slot or the add button first asks what to add: a Goal or Journal task, or a block.
   const [newTask, setNewTask] = useState<NewTaskDefaults | null>(null);
   const [confirmingTask, setConfirmingTask] = useState<WeekTask | null>(null);
   const [deletingTask, setDeletingTask] = useState<WeekTask | null>(null);
@@ -112,9 +115,16 @@ export function WeekPage({
     setNewTask(null);
     if (kind === "goal") {
       taskForm.openCreate(newTask);
-    } else {
+    } else if (kind === "journal") {
       journalForm.open(newTask);
+    } else {
+      blockForm.openCreate(newTask);
     }
+  };
+
+  const openBlock = (blockId: string) => {
+    const block = week?.blocks.find((item) => item.id === blockId);
+    if (block) blockForm.openEdit(block);
   };
 
   // Checking work moves hours between done and planned, a step and its item show each other's
@@ -249,6 +259,7 @@ export function WeekPage({
               onToggle={requestToggle}
               onPaste={(task, spot) => void weekState.pasteTask(task, spot)}
               onRequestDelete={requestDelete}
+              onEditBlock={openBlock}
             />
             {isHoursOpen ? (
               <WeekHoursPanel
@@ -338,6 +349,24 @@ export function WeekPage({
           onDurationChange={journalForm.setDurationMinutes}
           onSubmit={() => void journalForm.save()}
           onClose={journalForm.close}
+        />
+      ) : null}
+
+      {blockForm.draft ? (
+        <BlockFormDialog
+          draft={blockForm.draft}
+          error={blockForm.formError}
+          isSaving={blockForm.isSaving}
+          isConfirmingDelete={blockForm.isConfirmingDelete}
+          onTitleChange={blockForm.setTitle}
+          onWeekdayToggle={blockForm.toggleWeekday}
+          onStartTimeChange={blockForm.setStartTime}
+          onDurationChange={blockForm.setDurationMinutes}
+          onSubmit={() => void blockForm.save()}
+          onClose={blockForm.close}
+          onStartDeleting={blockForm.startDeleting}
+          onCancelDeleting={blockForm.cancelDeleting}
+          onDelete={() => void blockForm.remove()}
         />
       ) : null}
 

@@ -1,7 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 
+import { DAY_MINUTES, minutesToTime, timeToMinutes } from "../../../lib/calendarTime";
 import type { WeekTask } from "../api/weekApi";
-import { DAY_MINUTES, minutesToTime, timeToMinutes } from "../calendarTime";
 import type { TaskPlacement } from "./useWeek";
 
 const SNAP_MINUTES = 15;

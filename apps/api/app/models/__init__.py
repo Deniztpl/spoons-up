@@ -1,5 +1,6 @@
 from app.models.area import Area, AreaColor
 from app.models.base import Base
+from app.models.block import Block
 from app.models.goal import Goal, GoalRule
 from app.models.habit import Habit, HabitEntry, HabitMode, HabitPeriodType
 from app.models.period_result import PeriodResult, RequirementType
@@ -12,6 +13,7 @@ __all__ = [
     "Area",
     "AreaColor",
     "Base",
+    "Block",
     "Goal",
     "GoalRule",
     "Habit",

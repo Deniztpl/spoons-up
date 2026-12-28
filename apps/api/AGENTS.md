@@ -56,10 +56,11 @@ These cannot be inferred from the code and are easy to break.
 - Week boundaries come from the user's `week_start_day`, not ISO Monday. Use the project's period utilities; never calculate a week boundary ad hoc.
 - "Today" is derived from the user's `timezone`, never from the server's UTC date. This applies to the worker too.
 - `occurrence_date` never changes while a task belongs to its rule. Postponing never changes it. Repeat on and off from a task (`POST` and `DELETE /tasks/{id}/repeat`) are the only writes that set or clear it.
-- Hours are the unit of goal progress: a goal's `done` is the summed `duration_minutes` of its completed tasks, over 60. There is no block value.
+- Hours are the unit of goal progress: a goal's `done` is the summed `duration_minutes` of its completed tasks, over 60. There is no other unit of size.
 - A goal task's `period_start` is the week its `scheduled_date` falls in. Generation and creation set it, and moving the task to another week moves it too, so work counts toward the week it sits in. Journal work keeps the `period_start` it was first scheduled with.
 - A rule-generated task is soft-deleted (`status = DELETED`); an ad-hoc task is hard-deleted. A session This and following skips is `SKIPPED`: generation leaves it out like a deleted one, but a later This and following can bring it back.
 - Closed weeks in `period_results` are written once and never recomputed. Only the open week is computed live.
+- A block is one row that Week draws on its weekdays. It generates no rows and enters no task query, Today, Journal or progress.
 - Habit entries are sparse — a row exists only when checked off. There is no MISSED or SKIPPED state, and undo is a hard delete.
 - `archived_at` is a timestamp, not a flag. Past weeks read it to know whether an item existed then.
 

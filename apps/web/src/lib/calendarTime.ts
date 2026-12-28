@@ -1,6 +1,11 @@
 // Local calendar times as "HH:MM" and the minutes since midnight they stand for.
 export const DAY_MINUTES = 24 * 60;
 
+// The ISO weekday of a "YYYY-MM-DD" date: 1 is Monday, 7 is Sunday.
+export function weekdayForDate(date: string) {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+}
+
 export function timeToMinutes(value: string) {
   return Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 }
@@ -16,4 +21,11 @@ export function endTime(startTime: string | null, durationMinutes: number | null
     return null;
   }
   return minutesToTime(timeToMinutes(startTime) + durationMinutes);
+}
+
+// The minutes from a start to the next time the clock shows the end, so an end at or before the
+// start is on the following day.
+export function minutesUntil(startTime: string, end: string) {
+  const minutes = timeToMinutes(end) - timeToMinutes(startTime);
+  return minutes > 0 ? minutes : minutes + DAY_MINUTES;
 }

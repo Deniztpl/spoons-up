@@ -437,7 +437,18 @@ Daily checklists in Morning, Noon and Evening slots on their own page, standalon
 - Manually check items before and after 02:00, delete an item and see earlier days unchanged, and use the page on a phone
 - **Done when:** the boxes are empty after 02:00 each day, a check at 00:30 counts for the previous day, and deleting an item never changes an earlier day's percentage
 
-## Slice 10 — Notifications
+## Slice 10 — Blocks
+
+Fixed times such as sleep and office hours on the calendar, shown and never checked. Notifications move to Slice 11.
+
+- Migration: `blocks` with a title, weekdays, a start time and a length in any number of minutes up to a day
+- API: `POST /blocks`, `PATCH /blocks/{id}` and `DELETE /blocks/{id}`; `GET /week` returns each day's block parts, cut at midnight, and the blocks themselves. No rows are generated
+- API tests cover the cut at midnight, the end of a block that began the evening before the shown week, `week_start_day`, other users' rows, and Today, Journal and tasks staying empty
+- Regenerate `apps/api/openapi.json` and `packages/api-client/src/generated/schema.d.ts`
+- Web: Block as the third choice where Week asks what to add; blocks drawn faintly behind the tasks without taking the slots' clicks, and listed above the day's tasks on a phone; one form with title, weekdays, start and end, and delete
+- **Done when:** a nightly sleep block shows on every day of every week without a checkbox, a task can still be drawn over it, and Today does not change
+
+## Slice 11 — Notifications
 
 46. `reminders` and `devices` migration, token registration
 47. Write a reminder on timed scheduled task create, update it when timing changes, and cancel it on time or schedule removal or delete

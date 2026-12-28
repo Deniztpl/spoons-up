@@ -8,12 +8,12 @@ import {
 } from "react";
 
 import { CheckIcon } from "../../../components/ui/CheckIcon";
+import { minutesToTime, timeToMinutes } from "../../../lib/calendarTime";
 import { describeDuration, formatDuration } from "../../../lib/duration";
 import type { Area } from "../../areas/api/areasApi";
 import { areaColorClass } from "../../areas/areaColor";
 import type { NewTaskDefaults } from "../../tasks/hooks/useTaskForm";
-import type { WeekResponse, WeekTask } from "../api/weekApi";
-import { minutesToTime, timeToMinutes } from "../calendarTime";
+import type { WeekBlock, WeekResponse, WeekTask } from "../api/weekApi";
 import {
   ADDED_GOAL_MINUTES,
   type CalendarColumn,
@@ -25,6 +25,7 @@ export const HOUR_HEIGHT = 64;
 const DAY_HEIGHT = 24 * HOUR_HEIGHT;
 // Short enough to fit a one-line title, tall enough to click.
 const MIN_BLOCK_HEIGHT = 18;
+const BLOCK_TITLE_HEIGHT = 18;
 // Blocks at least this tall show a time row above the title.
 const TALL_BLOCK_HEIGHT = 40;
 // Blocks of 90 minutes or more also name their area under the title.
@@ -60,6 +61,7 @@ type WeekCalendarProps = {
   onToggle: (task: WeekTask) => void;
   onPaste: (task: WeekTask, spot: { date: string; startTime: string | null }) => void;
   onRequestDelete: (task: WeekTask) => void;
+  onEditBlock: (blockId: string) => void;
 };
 
 // Where Ctrl or Cmd+V puts a copy: a quarter hour on a day, or the day's untimed row.
@@ -95,8 +97,10 @@ export function WeekCalendar({
   onToggle,
   onPaste,
   onRequestDelete,
+  onEditBlock,
 }: WeekCalendarProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pasteSpot, setPasteSpot] = useState<PasteSpot | null>(null);
   const copiedRef = useRef<WeekTask | null>(null);
@@ -126,6 +130,18 @@ export function WeekCalendar({
       observer.disconnect();
     });
     observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // The day header grows with the untimed tasks; block titles stick right below it.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const header = headerRef.current;
+    if (!scroller || !header || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      scroller.style.setProperty("--week-header-height", `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
     return () => observer.disconnect();
   }, []);
 
@@ -199,7 +215,7 @@ export function WeekCalendar({
         className={`hidden min-h-0 min-w-0 flex-1 select-none overflow-y-auto pb-6 md:block ${interactionCursor(interaction)}`}
       >
         <div className="min-w-[700px]">
-          <div className="sticky top-0 z-[6] border-b border-ink/12 bg-canvas">
+          <div ref={headerRef} className="sticky top-0 z-[6] border-b border-ink/12 bg-canvas">
             <div className={`${calendarColumns} pb-2.5 pt-0.5`}>
               <div />
               {week.days.map((day) => {
@@ -261,10 +277,16 @@ export function WeekCalendar({
                 isToday={day.date === todayDate}
                 isPast={day.date < todayDate}
                 tasks={day.tasks.filter((task) => task.start_time !== null)}
+                blocks={day.blocks}
                 areaByGoalId={areaByGoalId}
                 pendingTaskIds={pendingTaskIds}
                 taskInteraction={taskInteraction}
                 onCreate={onCreate}
+                // Delete and Enter then no longer reach a task selected before.
+                onEditBlock={(blockId) => {
+                  setSelectedId(null);
+                  onEditBlock(blockId);
+                }}
                 onToggle={onToggle}
                 onPressSlot={pressSlot}
                 onPointerMove={moveOver}
@@ -322,6 +344,27 @@ export function WeekCalendar({
                 </span>
               ) : null}
             </div>
+
+            {selectedDay.blocks.length > 0 ? (
+              <ul
+                aria-label={`Blocks for ${selectedDay.date}`}
+                className="mt-2.5 flex flex-wrap gap-1.5"
+              >
+                {selectedDay.blocks.map((block) => (
+                  <li key={blockPartKey(block)} className="min-w-0">
+                    <button
+                      type="button"
+                      aria-label={blockSummary(block)}
+                      className="flex min-h-9 max-w-full items-center gap-1.5 rounded-[9px] bg-ink/5 px-2.5 text-[12px] text-ink-soft transition hover:bg-ink/9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      onClick={() => onEditBlock(block.block_id)}
+                    >
+                      <span className="truncate font-medium">{block.title}</span>
+                      <span className="shrink-0 tabular-nums">{blockRange(block)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             <div className="mt-3.5 flex flex-col gap-1.5">
               {selectedDay.tasks.length > 0 ? (
@@ -466,11 +509,13 @@ function DayTimeline({
   isToday,
   isPast,
   tasks,
+  blocks,
   areaByGoalId,
   pendingTaskIds,
   taskInteraction,
   onCreate,
   onToggle,
+  onEditBlock,
   onPressSlot,
   onPointerMove,
 }: {
@@ -478,11 +523,13 @@ function DayTimeline({
   isToday: boolean;
   isPast: boolean;
   tasks: WeekTask[];
+  blocks: WeekBlock[];
   areaByGoalId: ReadonlyMap<string, Area>;
   pendingTaskIds: Set<string>;
   taskInteraction: TaskInteraction;
   onCreate: WeekCalendarProps["onCreate"];
   onToggle: (task: WeekTask) => void;
+  onEditBlock: (blockId: string) => void;
   onPressSlot: (event: PointerEvent<HTMLElement>, date: string) => void;
   onPointerMove: (event: PointerEvent<HTMLElement>, column: CalendarColumn) => void;
 }) {
@@ -551,6 +598,14 @@ function DayTimeline({
           onDoubleClick={handleDoubleClick}
         />
       ) : null}
+      {blocks.map((block, index) => (
+        <BlockPart
+          key={blockPartKey(block)}
+          block={block}
+          earlierBlocks={blocks.slice(0, index)}
+          onEdit={onEditBlock}
+        />
+      ))}
       {pasteMinutes !== null ? (
         <PasteMarker
           className="inset-x-[2px]"
@@ -594,6 +649,53 @@ function DayTimeline({
           className={`${goalGhostTone} ${areaColorClass(areaByGoalId.get(adding.goal.goalId))}`}
         />
       ) : null}
+    </div>
+  );
+}
+
+// Fixed time such as sleep: faint, behind the tasks and with nothing to check. It lets the
+// pointer through, so the slots under it still take clicks and drags; only its title opens it.
+// The title stays in view below the day header while the block is scrolled past, one row lower
+// for each earlier block that still runs, so overlapping blocks keep readable titles.
+function BlockPart({
+  block,
+  earlierBlocks,
+  onEdit,
+}: {
+  block: WeekBlock;
+  earlierBlocks: WeekBlock[];
+  onEdit: (blockId: string) => void;
+}) {
+  const start = timeToMinutes(block.start_time);
+  const runningBlocks = earlierBlocks.filter(
+    (other) => timeToMinutes(other.start_time) + other.duration_minutes > start,
+  );
+  const blocksStartingHere = runningBlocks.filter(
+    (other) =>
+      ((start - timeToMinutes(other.start_time)) / 60) * HOUR_HEIGHT < BLOCK_TITLE_HEIGHT,
+  );
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-[2px] overflow-clip rounded-[7px] bg-ink/5"
+      style={{
+        top: (start / 60) * HOUR_HEIGHT,
+        height: Math.max(MIN_BLOCK_HEIGHT, (block.duration_minutes / 60) * HOUR_HEIGHT - 2),
+        paddingTop: blocksStartingHere.length * BLOCK_TITLE_HEIGHT,
+      }}
+    >
+      <button
+        type="button"
+        title={`${block.title} · ${blockRange(block)}`}
+        aria-label={blockSummary(block)}
+        className="pointer-events-auto sticky block max-w-full truncate rounded-[6px] px-1.5 text-[11px] leading-[18px] text-ink-soft hover:text-ink hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        style={{
+          top: `calc(var(--week-header-height, 70px) + ${4 + runningBlocks.length * BLOCK_TITLE_HEIGHT}px)`,
+        }}
+        onClick={() => onEdit(block.block_id)}
+      >
+        {block.title}
+      </button>
     </div>
   );
 }
@@ -721,13 +823,7 @@ function TaskBlock({
           ? "border-area/38 bg-[color-mix(in_oklch,var(--area)_9%,var(--color-card))]"
           : "border-ink/16 bg-card"
       } ${areaColorClass(area)} ${
-        isMoving
-          ? "pointer-events-none opacity-40"
-          : isPending
-            ? "cursor-wait opacity-60"
-            : isDone
-              ? "opacity-50"
-              : ""
+        isMoving ? "pointer-events-none opacity-40" : isPending ? "cursor-wait" : ""
       } ${isResizing ? "z-[5] ring-2 ring-accent/50" : ""} ${
         isSelected ? "z-[3] ring-2 ring-accent ring-offset-1 ring-offset-canvas" : ""
       } ${isMovable ? "touch-none" : ""}`}
@@ -750,10 +846,11 @@ function TaskBlock({
         }}
         onDoubleClick={() => onEdit(task)}
       />
+      {/* Only the content fades: the card stays opaque, so a block's title never shows through. */}
       <div
         className={`pointer-events-none relative flex h-full min-w-0 gap-x-[5px] gap-y-px px-1.5 ${
           isTall ? "flex-col py-1" : "items-center py-px"
-        }`}
+        } ${isMoving ? "" : isPending ? "opacity-60" : isDone ? "opacity-50" : ""}`}
       >
         {isTall && placement ? (
           <>
@@ -986,6 +1083,20 @@ function taskSummary(task: WeekTask, area: Area | undefined) {
   if (task.duration_minutes !== null) details.push(describeDuration(task.duration_minutes));
   if (task.rule_id) details.push("repeating");
   return details.join(", ");
+}
+
+// A day shows at most the end of a block from the day before, at midnight, and its own start.
+// Without the time itself in the key, a block keeps its place and the focus when it moves.
+function blockPartKey(block: WeekBlock) {
+  return `${block.block_id}-${block.start_time === "00:00" ? "midnight" : "start"}`;
+}
+
+function blockRange(block: WeekBlock) {
+  return `${block.start_time}–${minutesToTime(timeToMinutes(block.start_time) + block.duration_minutes)}`;
+}
+
+function blockSummary(block: WeekBlock) {
+  return `${block.title}, block, ${blockRange(block).replace("–", " to ")}`;
 }
 
 function clampStart(minutes: number) {

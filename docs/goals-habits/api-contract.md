@@ -39,7 +39,7 @@ Two different things, don't mix them:
 
 **Durations**
 
-Hours are the one measure of work. `duration_minutes` on tasks and rules is a whole number of minutes in 15-minute steps from 15 to 1440; any other value is a 422 `validation_error`. Goal targets are whole hours, and hours returned by progress and week reads are numbers in quarter hours, such as `12.25`.
+Hours are the one measure of work. `duration_minutes` on tasks and rules is a whole number of minutes in 15-minute steps from 15 to 1440; any other value is a 422 `validation_error`. A block counts toward nothing, so its `duration_minutes` is any whole number of minutes from 1 to 1440. Goal targets are whole hours, and hours returned by progress and week reads are numbers in quarter hours, such as `12.25`.
 
 **Common errors**
 
@@ -695,6 +695,60 @@ Repeat off, from the edit form of a repeating task.
 
 ---
 
+### Blocks
+
+Fixed times that repeat every week and are only shown on the calendar.
+
+A block object:
+
+```json
+{
+  "id": "9",
+  "title": "Sleep",
+  "byweekday": [1, 2, 3, 4, 5, 6, 7],
+  "start_time": "23:30",
+  "duration_minutes": 480,
+  "created_at": "2026-12-28T07:30:00Z"
+}
+```
+
+`byweekday` holds the ISO weekdays the block starts on, in order. A block that runs past midnight continues into the next day. There is no `GET /blocks`; blocks are read through `/week`.
+
+#### POST /blocks
+
+```json
+{ "title": "Sleep", "byweekday": [1, 2, 3, 4, 5, 6, 7], "start_time": "23:30", "duration_minutes": 480 }
+```
+
+All fields are required.
+
+**201** — the created block.
+
+| Error | When |
+|---|---|
+| 422 `validation_error` | empty title, no weekday, a repeated or unknown weekday, a `start_time` that is not a local time, or a `duration_minutes` outside 1 to 1440 |
+
+#### PATCH /blocks/{id}
+
+Same body, all fields optional. The change shows in every week at once.
+
+**200** — the updated block.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such block |
+| 422 `validation_error` | as on create, or an explicit null |
+
+#### DELETE /blocks/{id}
+
+**204** — the block leaves every week.
+
+| Error | When |
+|---|---|
+| 404 `not_found` | no such block |
+
+---
+
 ### Routines
 
 Daily checklists, standalone: nothing here reads or writes areas, habits, goals, tasks or `period_results`. Every date in this section is a routine date — the user's local time minus `routine_day_start` (default 02:00) — so `GET /routines` at 00:30 still returns the previous date.
@@ -1021,8 +1075,15 @@ Any date inside these three weeks works — the server resolves it to `period_st
 {
   "period_start": "2026-09-14",
   "days": [
-    { "date": "2026-09-14", "tasks": [ ... ] },
-    { "date": "2026-09-15", "tasks": [] }
+    {
+      "date": "2026-09-14",
+      "tasks": [ ... ],
+      "blocks": [
+        { "block_id": "9", "title": "Sleep", "start_time": "00:00", "duration_minutes": 450 },
+        { "block_id": "9", "title": "Sleep", "start_time": "23:30", "duration_minutes": 30 }
+      ]
+    },
+    { "date": "2026-09-15", "tasks": [], "blocks": [ ... ] }
   ],
   "later_tasks": {
     "count": 2,
@@ -1030,11 +1091,14 @@ Any date inside these three weeks works — the server resolves it to `period_st
   },
   "goals": [
     { "goal_id": "7", "area_id": "3", "title": "Music", "target": 20, "done": 8, "planned": 8 }
-  ]
+  ],
+  "blocks": [ ... ]
 }
 ```
 
 `days` always holds seven entries in order, so the client draws columns without knowing `week_start_day`. Task objects are the same shape as in `/today`.
+
+A day's `blocks` are the parts of the user's blocks that fall on it, ordered by `start_time`. The server cuts a block at midnight, so a block that runs past it has one part on the day it starts and one from `00:00` on the next day, and the first day of the week carries the end of a block that began the day before the shown week. The top-level `blocks` holds the block objects themselves, which the client opens in the block form.
 
 `goals` feeds the hours panel for the shown week: one entry per goal with a `weekly_target` in an active area, ordered by area and then goal creation, as on the Areas screen. All three values are hours (see **Durations**):
 
@@ -1048,13 +1112,13 @@ Any date inside these three weeks works — the server resolves it to `period_st
 
 The list includes non-deleted ad-hoc tasks (`occurrence_date` is null) and rule-generated tasks the user moved there (`scheduled_date != occurrence_date`). Untouched occurrences generated automatically by rules are excluded. The normal visibility rule still applies: tasks under an archived area are excluded.
 
-Today and Week have separate Goal and Journal task components. On Today the date is today and disabled. On Week it is editable with today as its minimum and no maximum. Drawing a range on a today-or-future slot, double-clicking one or the header add action first asks which kind, then opens that component with the proposed date, time and duration. Elapsed slots in the current week remain visible and pending tasks on them may be dragged or edited to today or later, but a past slot never accepts creation, a paste or a drop.
+Today and Week have separate Goal and Journal task components. On Today the date is today and disabled. On Week it is editable with today as its minimum and no maximum. Drawing a range on a today-or-future slot, double-clicking one or the header add action first asks for Goal, Journal or Block, then opens that component with the proposed date, time and duration. Elapsed slots in the current week remain visible and pending tasks on them may be dragged or edited to today or later, but a past slot never accepts creation, a paste or a drop.
 
 Week's direct edits use the task endpoints: a move or resize is `PATCH /tasks/{id}` with `scheduled_date`, `start_time` and `duration_minutes` (only `duration_minutes` for a resize on an elapsed day), or `PATCH /tasks/{id}/repeat` for This and following; a paste is `POST /tasks`, and a goal dropped from the hours panel opens the Goal component, which saves with `POST /tasks`; a delete is `DELETE /tasks/{id}`, with `scope=repeat` for This and following. The client shows each change before the response arrives and reads the week again afterwards, since a rule change redraws other tasks.
 
 Tasks with a null `scheduled_date` are absent. A Journal item put after the third week by its due date or a planning action participates in `later_tasks` like any other manually placed task. A top-level item with steps is not selectable from the Journal planning component; its open steps are selected individually.
 
-Habits are not in this response — the calendar shows scheduled work only.
+Habits are not in this response — the calendar shows scheduled work and blocks only.
 
 | Error | When |
 |---|---|

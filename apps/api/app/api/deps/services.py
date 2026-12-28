@@ -4,6 +4,7 @@ from fastapi import Depends
 
 from app.api.deps.db import DatabaseSession
 from app.repositories.areas import AreaRepository
+from app.repositories.blocks import BlockRepository
 from app.repositories.goals import GoalRepository
 from app.repositories.habits import HabitRepository
 from app.repositories.period_results import PeriodResultRepository
@@ -13,6 +14,7 @@ from app.repositories.tasks import TaskRepository
 from app.repositories.users import UserRepository
 from app.services.areas import AreaService
 from app.services.auth import AuthService
+from app.services.blocks import BlockService
 from app.services.goals import GoalService
 from app.services.habits import HabitService
 from app.services.journal import JournalService
@@ -140,10 +142,18 @@ def get_week_service(session: DatabaseSession) -> WeekService:
         UserRepository(session),
         GoalRepository(session),
         AreaRepository(session),
+        BlockRepository(session),
     )
 
 
 WeekServiceDependency = Annotated[WeekService, Depends(get_week_service)]
+
+
+def get_block_service(session: DatabaseSession) -> BlockService:
+    return BlockService(session, BlockRepository(session))
+
+
+BlockServiceDependency = Annotated[BlockService, Depends(get_block_service)]
 
 
 def get_results_service(session: DatabaseSession) -> ResultsService:
